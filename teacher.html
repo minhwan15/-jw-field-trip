@@ -72,6 +72,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .iphd{display:flex;justify-content:space-between;align-items:center}.ipn{margin:6px 0 10px;color:var(--mute);font-size:14px}
 .ipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ipit{display:flex;flex-direction:column;gap:6px}
 .ipit img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}.ipit small{color:var(--mute);font-size:11.5px;word-break:break-all}
+.hist{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;background:var(--card)}
+.hist .hh{font-weight:800;margin-bottom:4px}.hist .hh small{font-weight:500;color:var(--mute)}
+.hist ul{margin:4px 0 6px;padding-left:18px;font-size:14px;line-height:1.6}.hist .hs{list-style:none;margin-left:-18px;color:var(--mute);font-size:12.5px}.hist .hn{margin:4px 0;color:var(--mute);font-size:14px}
+.hist .hc{font-size:14px}.hist .hc .bad{color:light-dark(#c5221f,#ff8a80)}
+.hist .hw{margin-top:8px;padding:7px 10px;border-radius:8px;border:2px solid #d93025;background:light-dark(#fdecea,#3a1513);color:light-dark(#c5221f,#ff8a80);font-size:13.5px;font-weight:600}
 .rov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}
 .rbox{background:var(--card,#fff);color:var(--ink,#111);width:min(640px,100%);max-height:88vh;border-radius:14px;display:flex;flex-direction:column}
 .rh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line,#ddd)}
@@ -260,13 +265,14 @@ async function open(id){
     const fn=`${cur.doc}_${cur.grade}-${cur.cls}-${cur.num}_${cur.name}.pdf`;
     $('#detail').innerHTML=`<div class="head"><div><h2>${esc(cur.grade)}-${esc(cur.cls)} ${esc(cur.num)}번 ${esc(cur.name)} · ${esc(cur.doc)}</h2>
       <div style="font-size:14px;color:var(--mute)">${esc(cur.period)}${cur.dest?` · ${esc(cur.dest)}`:''} · 요청 ${esc(cur.at)}</div></div><div class="topdec">${badge(cur.status)}${NEIS?neisBadge(cur):''}<button class="btn ok${cur.status==='승인'?' done':''}" id="bOk2">${cur.status==='승인'?'✔ 검토완료됨 · 다시 전송':'✔ 검토완료 및 쉬운출결앱으로 전송'}</button><button class="btn fix" id="bFix2">보완 요청 쓰기</button><button class="btn" id="bEdit">✏️ 내용 직접 수정</button><button class="btn" id="bPin">🔑 비밀번호 초기화</button><button class="btn del" id="bDel">🗑 삭제</button></div></div>
-      ${cur.edits?`<details class="edlog"><summary>✏️ 담임 수정 내역 (학생에게도 보여요)</summary><pre>${esc(cur.edits)}</pre></details>`:''}<div class="audit" id="audit"><h3>🖍 자동 점검 <span><button class="btn" id="bAudit" style="min-height:36px;padding:4px 10px">다시 점검</button> <button class="btn" id="bHl" style="min-height:36px;padding:4px 10px">형광펜 끄기</button></span></h3><div id="auditBody">점검하는 중…</div></div>
+      <div id="hist"></div>${cur.edits?`<details class="edlog"><summary>✏️ 담임 수정 내역 (학생에게도 보여요)</summary><pre>${esc(cur.edits)}</pre></details>`:''}<div class="audit" id="audit"><h3>🖍 자동 점검 <span><button class="btn" id="bAudit" style="min-height:36px;padding:4px 10px">다시 점검</button> <button class="btn" id="bHl" style="min-height:36px;padding:4px 10px">형광펜 끄기</button></span></h3><div id="auditBody">점검하는 중…</div></div>
       <div id="pages">${pdfUrl?'':'<p class="empty">PDF를 찾을 수 없어요.</p>'}</div>
       ${pdfUrl?`<div class="tools" style="margin-top:8px"><a class="btn" href="${pdfUrl}" target="_blank" rel="noopener">PDF 새 창에서 보기</a><a class="btn" href="${pdfUrl}" download="${esc(fn)}">PDF 내려받기</a><button class="btn ok" id="bImg">🖼 이미지로 저장 (학생과 동일)</button></div>`:''}
       ${cur.comment?`<div class="prev"><b>이전에 보낸 보완 사항</b>\n${esc(cur.comment)}</div>`:''}
       <label style="margin-top:12px">보완 사항 (보완 요청할 때 필수, 검토완료할 때는 선택)<textarea id="cm" placeholder="예) 2일차 학습계획을 구체적으로 적어 주세요. 보호자 서명이 빠졌어요."></textarea></label>
       <div style="margin-top:8px"><button class="btn" id="bPut">자동 점검 결과를 보완 사항에 넣기</button></div><div class="dec"><button class="btn ok${cur.status==='승인'?' done':''}" id="bOk">${cur.status==='승인'?'✔ 검토완료됨 · 다시 전송':'✔ 검토완료 및 쉬운출결앱으로 전송'}</button><button class="btn fix" id="bFix">보완 요청 보내기</button></div>`;
     curData=j.data||{};pdfBytes=j.pdf?Uint8Array.from(atob(j.pdf),c=>c.charCodeAt(0)):null;
+    drawHist();
     $('#bAudit').onclick=()=>runAudit();
     $('#bHl').onclick=e=>{const off=$('#pages').classList.toggle('nohl');e.target.textContent=off?'형광펜 켜기':'형광펜 끄기'};
     $('#bPut').onclick=()=>{const L=(lastAudit||[]).filter(x=>x.lv!=='i');if(!L.length){say('넣을 점검 항목이 없어요.');return}
@@ -398,6 +404,20 @@ async function saveImgs(btn){
     else{const o=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';prepImgs();const L=await IMGC.p;btn.disabled=false;btn.textContent=o;dlAll(L)}
     const n=(IMGC.list||[]).length;say(`🖼 ${x.name} 학생 ${x.doc} 이미지를 한 파일로 저장했어요.`);
   }catch(e){say('❌ 이미지 저장 실패: '+e.message);btn.disabled=false}
+}
+function schoolDays(a,b){ // 주말·공휴일 뺀 수업일 수
+  const H=new Set(window.JW_HOLI||[]);let n=0;for(let t=new Date(a+'T00:00:00');t<=new Date(b+'T00:00:00');t.setDate(t.getDate()+1)){const w=t.getDay(),k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;if(w&&w<6&&!H.has(k))n++}return n}
+function itemDays(x){if(x.days!==undefined&&x.days!==''&&!isNaN(+x.days))return +x.days;if(/반일/.test(x.period||''))return 0.5;const [a,b]=pr(x);return a&&b?schoolDays(a,b):0}
+function drawHist(){ // 같은 학생이 앱으로 낸 다른 신청서(누적일수 확인 참고)
+  const el=$('#hist');if(!el||!cur||cur.doc!=='신청서'){if(el)el.innerHTML='';return}
+  const cs=pr(cur)[0],L=items.filter(x=>x.doc==='신청서'&&x.id!==cur.id&&String(x.num)===String(cur.num)&&x.name===cur.name&&x.status!=='작성 중').sort((a,b)=>pr(a)[0].localeCompare(pr(b)[0]));
+  const before=L.filter(x=>pr(x)[0]<cs),after=L.filter(x=>pr(x)[0]>=cs),sumB=before.reduce((a,x)=>a+itemDays(x),0);
+  const curD=parseFloat(curData.days)||itemDays(cur),stu=parseFloat(curData.cum),calc=Math.round((sumB+curD)*10)/10;
+  const row=x=>`<li><b>${esc(spd(x.period))}</b> · ${itemDays(x)}일 · ${esc(SL(x.status))}${x.dest?` · ${esc(x.dest)}`:''}</li>`;
+  el.innerHTML=`<div class="hist"><div class="hh">📂 ${esc(cur.name)} 학생이 이 앱으로 낸 다른 신청서 <small>(누적일수 확인용)</small></div>
+    ${L.length?`<ul>${before.map(row).join('')}${after.length?`<li class="hs">— 이번 신청 이후 —</li>${after.map(row).join('')}`:''}</ul>`:'<p class="hn">이 앱으로 낸 다른 신청서가 없어요.</p>'}
+    <div class="hc">이전 신청 합계 <b>${sumB}일</b> + 이번 <b>${curD}일</b> = <b>${calc}일</b> · 학생이 적은 누적 <b class="${!isNaN(stu)&&stu<calc?'bad':''}">${isNaN(stu)?'(빈칸)':stu+'일'}</b>${!isNaN(stu)&&stu<calc?' ⚠ 앱 기록보다 적어요':''}</div>
+    <div class="hw">⚠️ 이 앱을 쓰기 전 <b>종이 신청서로 사용한 기간</b>이 있었는지 꼭 확인하세요. 위 합계에는 들어가 있지 않아요.</div></div>`;
 }
 async function drawPages(){
   setTimeout(prepImgs,300);
