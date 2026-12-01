@@ -155,6 +155,11 @@ input[readonly]{background:light-dark(#f0f3f1,#1a201d);color:var(--mute)}
 .pchk{flex:0 0 20px;color:#1a73e8;font-weight:900}.pitem.cur{color:#1a73e8;font-weight:700}
 .pdup{color:var(--warn);font-size:13px;font-weight:700;margin-top:4px}
 .pref{font-size:13px;color:var(--mute);background:light-dark(#f1f5f3,#232a26);border-left:3px solid var(--gt);border-radius:6px;padding:6px 9px;margin:4px 0 6px}.pref b{color:var(--ink);font-weight:600}
+.ipov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}
+.ipbox{background:var(--card);color:var(--ink);border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:14px 16px}
+.iphd{display:flex;justify-content:space-between;align-items:center}.ipn{margin:6px 0 10px;color:var(--mute);font-size:14px}
+.ipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ipit{display:flex;flex-direction:column;gap:6px}
+.ipit img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}.ipit small{color:var(--mute);font-size:11.5px;word-break:break-all}
 .pwnote{margin:6px 0 14px;padding:10px 12px;border-radius:10px;border:2px solid #d93025;background:light-dark(#fdecea,#3a1513);color:light-dark(#c5221f,#ff8a80);font-size:14px;line-height:1.55;font-weight:500}.pwnote b{font-weight:800}
 .chips{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.chips button{font:inherit;font-size:13px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.chips button.on{background:var(--g);color:#fff;border-color:var(--g)}
 .meter{display:flex;align-items:center;gap:8px;font-size:13px;color:#c0682a;margin:4px 0 2px;font-weight:500}.meter b{font-size:15px}
@@ -848,6 +853,14 @@ function showImgs(L){ // 앱 안 브라우저(카톡 등)는 다운로드가 막
   <div class="plist" style="padding:10px;background:#888">${L.map(([u,n],i)=>`<p style="color:#fff;margin:6px 2px;font-size:13px">${i+1}. ${esc(n)}</p><img src="${u}" alt="${esc(n)}" style="width:100%;display:block;background:#fff;margin-bottom:10px">`).join('')}</div></div>`;
   document.body.append(ov);ov.onclick=e=>{if(e.target.closest('[data-pclose]'))ov.remove()};
 }
+function imgPanel(L,title){ // 쪽마다 따로 저장(브라우저가 여러 파일 자동 저장을 막는 경우 대비)
+  const ov=document.createElement('div');ov.className='ipov';
+  ov.innerHTML=`<div class="ipbox"><div class="iphd"><b>${esc(title)}</b><button type="button" class="btn s" data-ipx>닫기</button></div>
+  <p class="ipn">쪽마다 아래 버튼을 눌러 각각 저장하세요.</p><div class="ipgrid">${L.map(([u,n,lab],i)=>`<div class="ipit"><img src="${u}" alt=""><button type="button" class="btn ok" data-ip="${i}">⬇ ${esc(lab)} 저장</button><small>${esc(n)}</small></div>`).join('')}</div></div>`;
+  document.body.append(ov);
+  ov.onclick=e=>{if(e.target===ov||e.target.closest('[data-ipx]')){L.forEach(x=>x[3]&&URL.revokeObjectURL(x[0]));ov.remove();return}
+    const b=e.target.closest('[data-ip]');if(!b)return;const [u,n]=L[+b.dataset.ip];const a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();b.textContent='✔ 저장했어요'};
+}
 async function saveApproved(id,btn){
   const imgs=[];const old=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';
   try{
@@ -857,12 +870,14 @@ async function saveApproved(id,btn){
     for(let i=1;i<=doc.numPages;i++){
       const page=await doc.getPage(i),vp=page.getViewport({scale:1666/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
       const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
-      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));if(i>1)await new Promise(r=>setTimeout(r,700));
-      const fn=base+(doc.numPages>1?(j.item.doc==='결과보고서'?names[i-1]||'_'+i:'_'+i):'')+'.jpg';
-      if(INAPP)imgs.push([c.toDataURL('image/jpeg',.92),fn]);else dl(b,fn);
+      const sfx=doc.numPages>1?(j.item.doc==='결과보고서'?names[i-1]||'_'+i:'_'+i):'',fn=base+sfx+'.jpg';
+      if(INAPP)imgs.push([c.toDataURL('image/jpeg',.92),fn]);
+      else{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));imgs.push([URL.createObjectURL(b),fn,`${i}쪽${sfx.includes('활동사진')?' 활동사진':sfx.includes('보고서')?' 보고서':''}`,1])}
     }
     if(INAPP){showImgs(imgs);$('#lMsg').textContent='이미지를 길게 눌러 저장하세요. 안 되면 오른쪽 위 ⋮ → 다른 브라우저로 열기를 눌러 주세요.';return}
-    $('#lMsg').textContent=`✅ ${j.item.doc} 이미지 ${doc.numPages}장을 저장했어요. 다운로드 폴더의 JPG를 나이스에 첨부하세요.`;
+    if(imgs.length===1){dl(await (await fetch(imgs[0][0])).blob(),imgs[0][1]);URL.revokeObjectURL(imgs[0][0])}
+    else imgPanel(imgs,`${j.item.doc} 이미지 ${imgs.length}장`);
+    $('#lMsg').textContent=imgs.length===1?`✅ ${j.item.doc} 이미지를 저장했어요. 다운로드 폴더의 JPG를 나이스에 첨부하세요.`:`📄 ${imgs.length}쪽을 하나씩 저장 버튼으로 받아 나이스에 첨부하세요.`;
   }catch(e){$('#lMsg').textContent='❌ '+e.message}
   finally{btn.disabled=false;btn.textContent=old}
 }
