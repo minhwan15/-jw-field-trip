@@ -861,22 +861,22 @@ function imgPanel(L,title){ // 쪽마다 따로 저장(브라우저가 여러 �
   ov.onclick=e=>{if(e.target===ov||e.target.closest('[data-ipx]')){L.forEach(x=>x[3]&&URL.revokeObjectURL(x[0]));ov.remove();return}
     const b=e.target.closest('[data-ip]');if(!b)return;const [u,n]=L[+b.dataset.ip];const a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();b.textContent='✔ 저장했어요'};
 }
+async function pdfToLongJpg(doc){ // 모든 쪽을 위아래로 이어 붙인 한 장
+  const cs=[];for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),vp=page.getViewport({scale:1100/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;cs.push(c)}
+  const gap=cs.length>1?16:0,W=Math.max(...cs.map(c=>c.width)),H=cs.reduce((a,c)=>a+c.height,0)+gap*(cs.length-1),o=document.createElement('canvas');o.width=W;o.height=H;
+  const g=o.getContext('2d');g.fillStyle='#bbb';g.fillRect(0,0,W,H);let y=0;cs.forEach(c=>{g.drawImage(c,0,y);y+=c.height+gap});return o;
+}
 async function saveApproved(id,btn){
   const imgs=[];const old=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';
   try{
     const [j]=await Promise.all([api({action:'mypdf',...who(),id}),loadPdfJs()]);
     const doc=await pdfjsLib.getDocument({data:Uint8Array.from(atob(j.pdf),c=>c.charCodeAt(0))}).promise;
-    const base=`교외체험학습_${j.item.doc}_${d.grade}-${d.cls}-${d.num}_${d.name}_${startOf(id)}`,names=['_1보고서','_2활동사진'];
-    for(let i=1;i<=doc.numPages;i++){
-      const page=await doc.getPage(i),vp=page.getViewport({scale:1100/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-      const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
-      const sfx=doc.numPages>1?(j.item.doc==='결과보고서'?names[i-1]||'_'+i:'_'+i):'',fn=base+sfx+'.jpg';
-      if(INAPP)imgs.push([c.toDataURL('image/jpeg',.72),fn]);
-      else{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));imgs.push([URL.createObjectURL(b),fn,`${i}쪽${sfx.includes('활동사진')?' 활동사진':sfx.includes('보고서')?' 보고서':''}`,1])}
-    }
-    if(INAPP){showImgs(imgs);$('#lMsg').textContent='이미지를 길게 눌러 저장하세요. 안 되면 오른쪽 위 ⋮ → 다른 브라우저로 열기를 눌러 주세요.';return}
-    for(const [u,n] of imgs){const a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
-    $('#lMsg').textContent=`✅ ${j.item.doc} 이미지 ${imgs.length}장을 저장했어요. 다운로드 폴더의 JPG를 나이스에 첨부하세요.${imgs.length>1?' (한 장만 받아졌으면 \'여러 파일 다운로드\' 허용을 눌러 주세요)':''}`;
+    const fn=`교외체험학습_${j.item.doc}_${d.grade}-${d.cls}-${d.num}_${d.name}_${startOf(id)}`+(doc.numPages>1&&j.item.doc==='결과보고서'?'_보고서+활동사진':'')+'.jpg';
+    const o=await pdfToLongJpg(doc);
+    if(INAPP){showImgs([[o.toDataURL('image/jpeg',.72),fn]]);$('#lMsg').textContent='이미지를 길게 눌러 저장하세요. 안 되면 오른쪽 위 ⋮ → 다른 브라우저로 열기를 눌러 주세요.';return}
+    dl(await new Promise(r=>o.toBlob(r,'image/jpeg',.72)),fn);
+    $('#lMsg').textContent=`✅ ${j.item.doc} 이미지를 저장했어요${doc.numPages>1?'(보고서·활동사진을 위아래로 이어 붙인 한 장)':''}. 다운로드 폴더의 JPG를 나이스에 첨부하세요.`;
   }catch(e){$('#lMsg').textContent='❌ '+e.message}
   finally{btn.disabled=false;btn.textContent=old}
 }

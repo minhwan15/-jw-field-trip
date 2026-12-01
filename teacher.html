@@ -377,16 +377,17 @@ function imgPanel(L,title){ // 쪽마다 따로 저장(브라우저가 여러 �
     const b=e.target.closest('[data-ip]');if(!b)return;const [u,n]=L[+b.dataset.ip];const a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();b.textContent='✔ 저장했어요'};
 }
 let IMGC={id:'',list:null,p:null}; // 이미지 미리 만들어 두기(누르면 바로 저장되게)
-async function makeImgs(x){
-  const doc=await pdfjsLib.getDocument({data:pdfBytes.slice()}).promise,names=['_1보고서','_2활동사진'],out=[];
+async function pdfToLongJpg(doc){ // 모든 쪽을 위아래로 이어 붙인 한 장
+  const cs=[];for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),vp=page.getViewport({scale:1100/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;cs.push(c)}
+  const gap=cs.length>1?16:0,W=Math.max(...cs.map(c=>c.width)),H=cs.reduce((a,c)=>a+c.height,0)+gap*(cs.length-1),o=document.createElement('canvas');o.width=W;o.height=H;
+  const g=o.getContext('2d');g.fillStyle='#bbb';g.fillRect(0,0,W,H);let y=0;cs.forEach(c=>{g.drawImage(c,0,y);y+=c.height+gap});return o;
+}
+async function makeImgs(x){ // 여러 쪽이면 이어 붙여 한 파일로
+  const doc=await pdfjsLib.getDocument({data:pdfBytes.slice()}).promise;
   const st=String(x.id||'').match(/\d{4}-\d{2}-\d{2}/),base=`교외체험학습_${x.doc}_${x.grade}-${x.cls}-${x.num}_${x.name}_${st?st[0]:startOfP(x)}`;
-  for(let i=1;i<=doc.numPages;i++){
-    const page=await doc.getPage(i),vp=page.getViewport({scale:1100/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-    const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
-    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));
-    out.push([b,base+(doc.numPages>1?(x.doc==='결과보고서'?names[i-1]||'_'+i:'_'+i):'')+'.jpg']);
-  }
-  return out;
+  const o=await pdfToLongJpg(doc),b=await new Promise(r=>o.toBlob(r,'image/jpeg',.72));
+  return [[b,base+(doc.numPages>1&&x.doc==='결과보고서'?'_보고서+활동사진':'')+'.jpg']];
 }
 function prepImgs(){if(!pdfBytes||!cur)return;const id=cur.id;if(IMGC.id===id&&(IMGC.list||IMGC.p))return;IMGC={id,list:null,p:makeImgs(cur).then(L=>{if(IMGC.id===id)IMGC.list=L;return L})}}
 function dlAll(L){L.forEach(([b,n])=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000)})}
@@ -395,7 +396,7 @@ async function saveImgs(btn){
   try{
     if(IMGC.id===x.id&&IMGC.list){dlAll(IMGC.list)} // 미리 만든 것: 누른 순간 한꺼번에 저장
     else{const o=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';prepImgs();const L=await IMGC.p;btn.disabled=false;btn.textContent=o;dlAll(L)}
-    const n=(IMGC.list||[]).length;say(`🖼 ${x.name} 학생 ${x.doc} 이미지 ${n}장을 저장했어요.${n>1?' (한 장만 받아졌으면 주소창 오른쪽의 \'여러 파일 다운로드\'를 허용해 주세요)':''}`);
+    const n=(IMGC.list||[]).length;say(`🖼 ${x.name} 학생 ${x.doc} 이미지를 한 파일로 저장했어요.`);
   }catch(e){say('❌ 이미지 저장 실패: '+e.message);btn.disabled=false}
 }
 async function drawPages(){
