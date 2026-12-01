@@ -459,7 +459,7 @@ function runAudit(){
   const D=curData||{},app=cur.doc!=='결과보고서';
   if(D._sig){[[app?'appP':'repP','보호자'],[app?'appS':'repS','학생']].forEach(([k,l])=>{if(!D._sig[k])R.push({lv:'e',m:`${l} 서명이 없어요`,ks:[k]})})}
   else R.push({lv:'i',m:'서명은 PDF에서 직접 확인하세요',ks:[]});
-  if(!app&&D._ph)rows.slice(0,5).forEach((x,i)=>{if(!D._ph[i])R.push({lv:'w',m:`${md(x)} 활동사진이 없어요(1일 1사진)`,ks:['ph'+i]})});
+  if(!app&&D._ph)rows.slice(0,5).forEach((x,i)=>{if(!D._ph[i])R.push({lv:'e',m:`${md(x)} 활동사진이 없어요(1일 1사진 필수)`,ks:['ph'+i]})});
   lastAudit=R;
   // 형광펜
   document.querySelectorAll('.hl').forEach(h=>h.remove());

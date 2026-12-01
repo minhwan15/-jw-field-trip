@@ -671,7 +671,7 @@ function check(){
       if(!v)B(`${lbl(i)} 결과 내용이 비어 있어요`,`[data-rep="${i}"]`);
       else if(repLines[i]<4)W(`${lbl(i)} 분량이 ${repLines[i]}줄이에요(1일 4줄 꽉 채우기)`,`[data-rep="${i}"]`);
       else if(repLines[i]>4)W(`${lbl(i)} 내용이 양식 4줄을 넘어요(${repLines[i]}줄). 줄여 주세요`,`[data-rep="${i}"]`);
-      if(!photos[i])W(`${lbl(i)} 사진이 없어요(1일 1사진)`,`[data-ph="${i}"]`)});
+      if(!photos[i])B(`${lbl(i)} 활동사진을 올리세요(1일 1사진 필수)`,`[data-ph="${i}"]`)});
     const rd=pd(d.repDate),e=pd(t?d.hdate:d.end);
     if(!rd)B('작성일을 고르세요',K('repDate'));
     else if(e&&rd<e)E('작성일이 체험학습 종료일보다 빨라요',K('repDate'));
