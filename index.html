@@ -713,10 +713,11 @@ const goFirst=()=>{const r=$('#issues')._R&&$('#issues')._R[0],el=r&&document.qu
 function run(id,act){ // 오류·오타·빈칸 점검 → 문제 없으면 바로 실행, 있으면 창으로 보여 주고 선택
   reviewed=true;const {ne,nw}=showReview();
   if(!ne&&!nw){act();return}
-  const R=$('#issues')._R,nb=id==='req'&&!TEDIT?R.filter(r=>r.blank).length:0;
+  const R=$('#issues')._R,lk=id==='req'&&!TEDIT,nb=lk?R.filter(r=>r.blank).length:0,nx=lk?ne-nb:0;
   const list=`<ul>${R.slice(0,12).map(r=>`<li class="${r.lv}"><b>${r.lv==='e'?'오류':'확인'}</b><span>${esc(r.m)}</span></li>`).join('')}${R.length>12?`<li>…외 ${R.length-12}건 (버튼 아래 점검 결과 목록 참고)</li>`:''}</ul>`;
-  modal(`<h3>${nb?'✋ 빈칸이 있어서 검토 요청을 보낼 수 없어요':ne?'⚠️ 빠지거나 틀린 곳이 있어요':'확인해 주세요'}</h3><p style="margin:0;color:var(--mute);font-size:14px">${nb?`빈칸 ${nb}곳을 채워야 보낼 수 있어요(숙박장소는 비워도 돼요). `:''}${ne?`오류 ${ne}건`:''}${ne&&nw?', ':''}${nw?`확인 권장 ${nw}건`:''}</p>${list}`,
+  modal(`<h3>${nb?'✋ 빈칸이 있어서 검토 요청을 보낼 수 없어요':nx?'✋ 오류를 고쳐야 검토 요청을 보낼 수 있어요':ne?'⚠️ 빠지거나 틀린 곳이 있어요':'확인해 주세요'}</h3><p style="margin:0;color:var(--mute);font-size:14px">${nb?`빈칸 ${nb}곳을 채워야 보낼 수 있어요(숙박장소는 비워도 돼요). `:''}${ne?`오류 ${ne}건`:''}${ne&&nw?', ':''}${nw?`확인 권장 ${nw}건`:''}</p>${list}`,
     nb?[{label:'빈칸 채우러 가기',p:true,fn:goFirst}]
+    :nx?[{label:'고치러 가기',p:true,fn:goFirst}]
     :ne?[{label:'고치러 가기',p:true,fn:goFirst},{label:`그래도 ${ACTNAME[id]}`,fn:act}]
       :[{label:`이대로 ${ACTNAME[id]}`,p:true,fn:act},{label:'고치러 가기',fn:goFirst}]);
 }
