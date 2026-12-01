@@ -783,7 +783,7 @@ async function makePdf(fix){ // 담임 검토 요청용(내부 전송)
 }
 async function makeImages(){ // 학생 저장용: 페이지마다 JPG 한 장 (나이스 첨부 미리보기용)
   const cs=await pageCanvases(),names=tab==='app'?['']:['_1보고서','_2활동사진'];
-  return Promise.all(cs.map((c,i)=>new Promise(r=>c.toBlob(b=>r(new File([b],fname()+(cs.length>1?(names[i]||'_'+(i+1)):'')+'.jpg',{type:'image/jpeg'})),'image/jpeg',.92))));
+  return Promise.all(cs.map((c,i)=>new Promise(r=>c.toBlob(b=>r(new File([b],fname()+(cs.length>1?(names[i]||'_'+(i+1)):'')+'.jpg',{type:'image/jpeg'})),'image/jpeg',.8))));
 }
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 const doPdf=async()=>{say('이미지 만드는 중…');try{const fs=await makeImages();for(const [i,f] of fs.entries()){if(i)await new Promise(r=>setTimeout(r,700));dl(f,f.name)}
@@ -868,11 +868,11 @@ async function saveApproved(id,btn){
     const doc=await pdfjsLib.getDocument({data:Uint8Array.from(atob(j.pdf),c=>c.charCodeAt(0))}).promise;
     const base=`교외체험학습_${j.item.doc}_${d.grade}-${d.cls}-${d.num}_${d.name}_${startOf(id)}`,names=['_1보고서','_2활동사진'];
     for(let i=1;i<=doc.numPages;i++){
-      const page=await doc.getPage(i),vp=page.getViewport({scale:1666/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+      const page=await doc.getPage(i),vp=page.getViewport({scale:1100/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
       const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
       const sfx=doc.numPages>1?(j.item.doc==='결과보고서'?names[i-1]||'_'+i:'_'+i):'',fn=base+sfx+'.jpg';
-      if(INAPP)imgs.push([c.toDataURL('image/jpeg',.92),fn]);
-      else{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));imgs.push([URL.createObjectURL(b),fn,`${i}쪽${sfx.includes('활동사진')?' 활동사진':sfx.includes('보고서')?' 보고서':''}`,1])}
+      if(INAPP)imgs.push([c.toDataURL('image/jpeg',.72),fn]);
+      else{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));imgs.push([URL.createObjectURL(b),fn,`${i}쪽${sfx.includes('활동사진')?' 활동사진':sfx.includes('보고서')?' 보고서':''}`,1])}
     }
     if(INAPP){showImgs(imgs);$('#lMsg').textContent='이미지를 길게 눌러 저장하세요. 안 되면 오른쪽 위 ⋮ → 다른 브라우저로 열기를 눌러 주세요.';return}
     for(const [u,n] of imgs){const a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
