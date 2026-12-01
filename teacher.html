@@ -242,7 +242,8 @@ function drawList(){
     <div class="s" title="${esc(x.period)} · ${esc(x.dest||'')} · 요청 ${esc(x.at)}">${esc(sp(x.period))}${x.dest?` · ${esc(x.dest)}`:''} · 요청 ${esc(sp(String(x.at||'').slice(0,16)))}${x.count>1?` (${esc(x.count)}번째)`:''}</div>${NEIS?`<div class="nl">${neisBadge(x)}</div>`:''}</button>`;
   if(!L.length){$('#list').innerHTML=neisSummary()+'<p class="empty">해당하는 요청이 없어요.</p>';return}
   if(filter==='전체'){const P=x=>/대기/.test(x.status)?0:x.status==='보완 요청'?1:2;L=[...L].sort((a,b)=>P(a)-P(b)||String(b.at).localeCompare(String(a.at)))}
-  if(filter!=='승인'){$('#list').innerHTML=neisSummary()+L.map(card).join('');return}
+  const fx=DOC==='결과보고서'&&items.some(x=>x.doc==='결과보고서'&&/대기/.test(x.status))?'<div class="nsum" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>검토 전 결과보고서의 작성일이 체험 끝난 날보다 앞이면 한 번에 고칠 수 있어요.</span><button class="cpy" id="bFixDate">📅 작성일 확인</button></div>':'';
+  if(filter!=='승인'){$('#list').innerHTML=neisSummary()+fx+L.map(card).join('');const fb=$('#bFixDate');if(fb)fb.onclick=()=>fixDates(fb);return}
   const isNone=x=>{const n=neisOf(x);return n&&n.st==='없음'};
   const G=groupByTerm(NEIS&&NONLY?L.filter(isNone):L);
   $('#list').innerHTML=neisSummary()+`<button class="btn ok" id="bRoster" style="width:100%;margin-bottom:8px">📋 검토완료 명단 보기 (학생 공지용)</button>`+G.map(([k,a],gi)=>`<div class="dayh"><span>${esc(k)} · ${a.length}건</span><span style="display:flex;gap:6px">${NEIS?`<button class="cpy${NONLY?' on':''}" data-nonly>${NONLY?'✔ 나이스 없음만 보는 중 · 전체 보기':`나이스 없음만 보기 (${a.filter(isNone).length})`}</button>`:''}<button class="cpy" data-cpy="${gi}">📋 명단 복사</button></span></div>${a.map(card).join('')}`).join('');
@@ -418,6 +419,24 @@ function drawHist(){ // 같은 학생이 앱으로 낸 다른 신청서(누적�
     ${L.length?`<ul>${before.map(row).join('')}${after.length?`<li class="hs">— 이번 신청 이후 —</li>${after.map(row).join('')}`:''}</ul>`:'<p class="hn">이 앱으로 낸 다른 신청서가 없어요.</p>'}
     <div class="hc">이전 신청 합계 <b>${sumB}일</b> + 이번 <b>${curD}일</b> = <b>${calc}일</b> · 학생이 적은 누적 <b class="${!isNaN(stu)&&stu<calc?'bad':''}">${isNaN(stu)?'(빈칸)':stu+'일'}</b>${!isNaN(stu)&&stu<calc?' ⚠ 앱 기록보다 적어요':''}</div>
     <div class="hw">⚠️ 이 앱을 쓰기 전 <b>종이 신청서로 사용한 기간</b>이 있었는지 꼭 확인하세요. 위 합계에는 들어가 있지 않아요.</div></div>`;
+}
+async function fixDates(btn){ // 검토 전 결과보고서: 작성일이 체험 끝난 날보다 앞이면 끝난 날로 고쳐 저장
+  const L=items.filter(x=>x.doc==='결과보고서'&&/대기/.test(x.status));if(!L.length){say('검토 전 결과보고서가 없어요.');return}
+  btn.disabled=true;const need=[];
+  for(const [i,x] of L.entries()){btn.textContent=`확인 중 ${i+1}/${L.length}`;
+    try{const j=await api({action:'tget',...cred,id:x.id,nopdf:1}),dd=j.data||{},e=dd.type==='half'?dd.hdate:dd.end;if(e&&(!dd.repDate||dd.repDate<e))need.push([x,dd.repDate,e])}catch(err){}}
+  if(!need.length){btn.disabled=false;btn.textContent='📅 작성일 확인';say(`검토 전 결과보고서 ${L.length}건 모두 작성일이 맞아요.`);return}
+  if(!confirm(`작성일이 체험 끝난 날보다 앞선 결과보고서 ${need.length}건을 끝난 날로 고쳐 저장할까요?\n\n${need.map(([x,a,b])=>`${x.num}번 ${x.name}: ${a||'(빈칸)'} → ${b}`).join('\n')}\n\n학생 보관함에 '담임 수정'으로 표시되고, 상태는 그대로예요.`)){btn.disabled=false;btn.textContent='📅 작성일 확인';return}
+  let ok=0,fail=[];
+  for(const [i,[x]] of need.entries()){btn.textContent=`고치는 중 ${i+1}/${need.length}`;
+    const r=await new Promise(res=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-3000px;top:0;width:1300px;height:900px;border:0';f.src='./?tedit='+encodeURIComponent(x.id)+'&auto=1';
+      const t=setTimeout(()=>{done({ok:false,msg:'시간 초과'})},120000);
+      function onm(ev){if(ev.data&&ev.data.jwAuto===x.id)done(ev.data)}
+      function done(v){clearTimeout(t);removeEventListener('message',onm);f.remove();res(v)}
+      addEventListener('message',onm);document.body.append(f)});
+    if(r.ok)ok++;else fail.push(`${x.num}번 ${x.name}(${r.msg||'실패'})`)}
+  btn.disabled=false;btn.textContent='📅 작성일 확인';await load();
+  say(`📅 작성일 ${ok}건을 고쳐 저장했어요.${fail.length?' 실패: '+fail.join(', '):''}`);
 }
 async function drawPages(){
   setTimeout(prepImgs,300);

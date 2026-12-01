@@ -360,6 +360,7 @@ const sig={appP:'',appS:'',repP:'',repS:''};
 const photos=[];
 let tab='app';
 try{Object.assign(d,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const AUTO=/[?&]auto=1/.test(location.search); // 담임 화면의 일괄 보정용(숨은 창)
 const TEDIT=(()=>{try{const id=new URLSearchParams(location.search).get('tedit'),c=JSON.parse(localStorage.getItem('jw-t')||sessionStorage.getItem('jw-t')||'null');return id&&c?{id,cred:c}:null}catch(e){return null}})();
 const save=()=>{if(TEDIT)return;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
 
@@ -1057,9 +1058,9 @@ async function teacherEdit(){
       j.assets={sig:Object.fromEntries(Object.keys(SIGN).map(x=>[x,f._sig&&f._sig[x]?T1:''])),photos:[0,1,2,3,4].map(i=>f._ph&&f._ph[i]?T1:'')};
     }
     const src={...j.data};delete src._sig;delete src._ph;
-    Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,{plans:[],reps:[]},src);TEDIT.orig=JSON.parse(JSON.stringify(d));TEDIT.ph=[0,1,2,3,4].map(i=>photos[i]||'');
+    Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,{plans:[],reps:[]},src);TEDIT.orig=JSON.parse(JSON.stringify(d));
     Object.keys(sig).forEach(k=>{sig[k]=(j.assets.sig||{})[k]||'';sigRaw[k]=''});
-    photos.length=0;(j.assets.photos||[]).forEach((p,i)=>photos[i]=p||'');
+    photos.length=0;(j.assets.photos||[]).forEach((p,i)=>photos[i]=p||'');TEDIT.ph=[0,1,2,3,4].map(i=>photos[i]||'');
     const it=j.item;tab=TEDIT.id.startsWith('rep-')?'rep':'app';
     $('#whoName').innerHTML=`✏️ <b>담임 수정 모드</b> · ${esc(it.grade)}-${esc(it.cls)} ${esc(it.num)}번 ${esc(it.name)} · ${esc(it.doc)}`;
     const back=document.createElement('button');back.className='tbtn';back.type='button';back.textContent='← 검토 화면으로';back.onclick=()=>location.href='teacher.html';$('#who').append(back);
@@ -1068,11 +1069,15 @@ async function teacherEdit(){
     $('#bReq').textContent='✔ 저장 및 검토완료';$('#bReq').onclick=()=>run('req',()=>doTEdit(true));
     const so=document.createElement('button');so.type='button';so.className='btn';so.id='bSaveOnly';so.textContent='저장만 (검토완료는 나중에)';so.onclick=()=>run('req',()=>doTEdit(false));$('#actRow').append(so);
     fill();lockId(true);modeUI();buildDays();drawTerms();setTab(tab);render();
+    if(AUTO){ // 작성일만 끝나는 날 이후로 맞춰 저장(상태는 그대로)
+      if(tab!=='rep'||(TEDIT.orig.repDate||'')===(d.repDate||'')){parent.postMessage({jwAuto:TEDIT.id,ok:true,skip:true},'*');return}
+      setTimeout(()=>doTEdit(false),800);return;
+    }
     $('#curInfo').innerHTML=(TEDIT.oldPdf?'서명·사진은 미리보기엔 안 보여도 저장할 때 원래 서류에서 그대로 옮겨져요. ':'')+'서명은 학생·보호자가 한 그대로 들어가요. 고친 뒤 <b>저장 및 검토완료</b>를 누르면 바로 검토완료되고 쉬운출결로 전송돼요. 미루려면 <b>저장만</b>을 누르세요.';
   }catch(e){$('#whoName').textContent='❌ '+e.message}
 }
 function fieldName(k){
-  const N={type:'사용 단위',start:'시작일',end:'종료일',hdate:'반일 날짜',ampm:'오전/오후',purpose:'목적',form:'학습형태',days:'출석 인정 신청일수',cum:'누적 사용기간',dest:'목적지',lodge:'숙박장소',gName:'보호자명',gRel:'보호자 관계',gPhone:'보호자 휴대폰',lName:'인솔자명',lRel:'인솔자 관계',lPhone:'인솔자 휴대폰',title:'제목',comp:'동반자',appDate:'신청일',repDate:'제출일',c1:'확인 체크 1',c2:'확인 체크 2',c3:'확인 체크 3',safe:'안전 동의',phone:'학생 휴대폰'};
+  const N={type:'사용 단위',start:'시작일',end:'종료일',hdate:'반일 날짜',ampm:'오전/오후',purpose:'목적',form:'학습형태',days:'출석 인정 신청일수',cum:'누적 사용기간',dest:'목적지',lodge:'숙박장소',gName:'보호자명',gRel:'보호자 관계',gPhone:'보호자 휴대폰',lName:'인솔자명',lRel:'인솔자 관계',lPhone:'인솔자 휴대폰',title:'제목',comp:'동반자',appDate:'신청서 작성일',repDate:'보고서 작성일',c1:'확인 체크 1',c2:'확인 체크 2',c3:'확인 체크 3',safe:'안전 동의',phone:'학생 휴대폰'};
   if(N[k])return N[k];const el=document.querySelector(`[data-k="${k}"]`),l=el&&el.closest('label');return l?(l.childNodes[0].textContent||k).trim():k}
 function fv(v){if(v===true)return '체크';if(v===false)return '체크 안 함';const t=String(v??'').replace(/\s+/g,' ').trim();return t?`"${t.length>40?t.slice(0,40)+'…':t}"`:'(빈칸)'}
 function teditChanges(){
@@ -1119,8 +1124,9 @@ async function doTEdit(approve){
       msg=(msg?msg+'\n':'')+'✅ 검토완료 처리했어요';
     }
     try{sessionStorage.setItem('jw-tmsg',msg+sy+(changes.length?'\n'+changes.map(x=>'· '+x).join('\n'):''))}catch(e){}
+    if(AUTO){parent.postMessage({jwAuto:TEDIT.id,ok:true},'*');return}
     location.href='teacher.html'+(approve?'':'?open='+encodeURIComponent(TEDIT.id));
-  }catch(e){modal(`<h3>${approve?'저장·검토완료하지':'저장하지'} 못했어요</h3><p>${esc(e.message)}</p>`,[{label:'확인',p:true}])}
+  }catch(e){if(AUTO){parent.postMessage({jwAuto:TEDIT.id,ok:false,msg:e.message},'*');return}modal(`<h3>${approve?'저장·검토완료하지':'저장하지'} 못했어요</h3><p>${esc(e.message)}</p>`,[{label:'확인',p:true}])}
 }
 const TSES=(()=>{try{return JSON.parse(localStorage.getItem('jw-t')||'null')}catch(e){return null}})();
 if(TEDIT)teacherEdit();else if(SES)enter(SES);else if(TSES&&!/[?&]gate/.test(location.search))location.replace('teacher.html');else{$('#gate').hidden=false;if(d.name){$('#sname').value=d.name;$('#sc').value=d.cls||'';$('#sn').value=d.num||'';$('#sphone').value=d.phone||'';$('#sg').value=d.grade||'3'}}
