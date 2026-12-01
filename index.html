@@ -313,7 +313,7 @@ input[readonly]{background:light-dark(#f0f3f1,#1a201d);color:var(--mute)}
   </section>
   <section class="rep" hidden>
     <h2><b>7</b>서명</h2>
-    <label>작성일<input type="date" data-k="repDate"></label>
+    <label>작성일<input type="date" data-k="repDate"><small id="rdMsg" hidden style="color:var(--warn);font-weight:700">⚠ 작성일은 체험이 끝난 날 이후로만 고를 수 있어요</small></label>
     <div data-sig="repP"></div><div data-sig="repS"></div>
   </section>
   <div id="actRow">
@@ -375,9 +375,10 @@ const MUST=window.JW_MUST;
 const key=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
 const school=x=>x.getDay()%6!==0&&!HOLI.includes(key(x));
 const weekdays=()=>span().filter(school).length;
-function fixRepDate(){ // 결과보고서 작성일: 체험 끝나는 날보다 앞서면 끝나는 날로(직접 고치면 그대로)
-  if(d.repDateManual)return;const e=d.type==='half'?d.hdate:d.end;if(!e)return;
-  if(!d.repDate||d.repDate<e){d.repDate=e;$$('[data-k=repDate]').forEach(o=>o.value=e)}}
+function fixRepDate(){ // 결과보고서 작성일은 체험 끝나는 날 이후만(앞서면 끝나는 날로)
+  const e=d.type==='half'?d.hdate:d.end;if(!e)return false;
+  $$('[data-k=repDate]').forEach(o=>o.min=e);
+  if(!d.repDate||d.repDate<e){d.repDate=e;$$('[data-k=repDate]').forEach(o=>o.value=e);return true}return false}
 const autoDays=()=>{fixRepDate();if(!d.daysManual)d.days=d.type==='half'?(d.hdate?'0.5':''):(d.start&&d.end?String(weekdays()):'');if(typeof autoCum==='function')autoCum()};
 const md=x=>x?`${x.getMonth()+1}/${x.getDate()}`:'';
 const ymdK=x=>x?`${x.getFullYear()}. ${x.getMonth()+1}. ${x.getDate()}.`:'';
@@ -404,7 +405,7 @@ document.addEventListener('input',e=>{
     d[k]=el.type==='checkbox'?el.checked:el.value;
     $$(`[data-k=${k}]`).forEach(o=>{if(o!==el){if(o.type==='checkbox')o.checked=el.checked;else o.value=el.value}});
     if(k==='days'){d.daysManual=el.value!=='';if(!d.daysManual){autoDays();el.value=d.days||''}else autoCum()}
-    if(k==='repDate'){d.repDateManual=true}
+    if(k==='repDate'&&fixRepDate()){const m=$('#rdMsg');if(m){m.hidden=false;clearTimeout(m._t);m._t=setTimeout(()=>m.hidden=true,4000)}}
     if(k==='cum'){d.cumManual=el.value!=='';if(!d.cumManual)autoCum();else cumRef()}
     if(['start','end','hdate'].includes(k)){if(k==='start'&&d.end&&d.end<d.start){d.end=d.start;$('[data-k=end]').value=d.start}autoDays();$('[data-k=days]').value=d.days||'';buildDays();drawTerms()}
   }
@@ -842,7 +843,7 @@ async function openItem(id,asRep){
     const j=await api({action:'mine',...who(),id});const src={...j.data};delete src._sig;delete src._ph;
     const keep={grade:d.grade,cls:d.cls,num:d.num,name:d.name,phone:d.phone};
     Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,{plans:[],reps:[]},src,keep);if(d.cumManual===undefined&&d.cum)d.cumManual=true;
-    if(asRep){if(!d.repDate)d.repDate=today();d.repDateManual=false;fixRepDate()}
+    if(asRep){if(!d.repDate)d.repDate=today();fixRepDate()}
     photos.length=0;loadSigs();
     curId=asRep?null:id;dirty=false;save();showView('editor');fill();lockId(true);modeUI();buildDays();drawTerms();setTab(asRep||id.startsWith('rep-')?'rep':'app');curInfo();cumRef();$('#lMsg').textContent='';
     $('#revMsg').textContent=asRep?'신청서의 기본 정보와 서명을 옮겨 왔어요. 결과보고서 내용·사진을 채워 주세요.':'불러왔어요. 서명은 그대로 남아 있어요. 사진만 다시 올려 주세요.';$('#revMsg').style.color='#2e8b57';
