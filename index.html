@@ -875,9 +875,8 @@ async function saveApproved(id,btn){
       else{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));imgs.push([URL.createObjectURL(b),fn,`${i}쪽${sfx.includes('활동사진')?' 활동사진':sfx.includes('보고서')?' 보고서':''}`,1])}
     }
     if(INAPP){showImgs(imgs);$('#lMsg').textContent='이미지를 길게 눌러 저장하세요. 안 되면 오른쪽 위 ⋮ → 다른 브라우저로 열기를 눌러 주세요.';return}
-    if(imgs.length===1){dl(await (await fetch(imgs[0][0])).blob(),imgs[0][1]);URL.revokeObjectURL(imgs[0][0])}
-    else imgPanel(imgs,`${j.item.doc} 이미지 ${imgs.length}장`);
-    $('#lMsg').textContent=imgs.length===1?`✅ ${j.item.doc} 이미지를 저장했어요. 다운로드 폴더의 JPG를 나이스에 첨부하세요.`:`📄 ${imgs.length}쪽을 하나씩 저장 버튼으로 받아 나이스에 첨부하세요.`;
+    for(const [u,n] of imgs){const a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
+    $('#lMsg').textContent=`✅ ${j.item.doc} 이미지 ${imgs.length}장을 저장했어요. 다운로드 폴더의 JPG를 나이스에 첨부하세요.${imgs.length>1?' (한 장만 받아졌으면 \'여러 파일 다운로드\' 허용을 눌러 주세요)':''}`;
   }catch(e){$('#lMsg').textContent='❌ '+e.message}
   finally{btn.disabled=false;btn.textContent=old}
 }
