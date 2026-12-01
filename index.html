@@ -375,7 +375,10 @@ const MUST=window.JW_MUST;
 const key=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
 const school=x=>x.getDay()%6!==0&&!HOLI.includes(key(x));
 const weekdays=()=>span().filter(school).length;
-const autoDays=()=>{if(!d.daysManual)d.days=d.type==='half'?(d.hdate?'0.5':''):(d.start&&d.end?String(weekdays()):'');if(typeof autoCum==='function')autoCum()};
+function fixRepDate(){ // 결과보고서 작성일: 체험 끝나는 날보다 앞서면 끝나는 날로(직접 고치면 그대로)
+  if(d.repDateManual)return;const e=d.type==='half'?d.hdate:d.end;if(!e)return;
+  if(!d.repDate||d.repDate<e){d.repDate=e;$$('[data-k=repDate]').forEach(o=>o.value=e)}}
+const autoDays=()=>{fixRepDate();if(!d.daysManual)d.days=d.type==='half'?(d.hdate?'0.5':''):(d.start&&d.end?String(weekdays()):'');if(typeof autoCum==='function')autoCum()};
 const md=x=>x?`${x.getMonth()+1}/${x.getDate()}`:'';
 const ymdK=x=>x?`${x.getFullYear()}. ${x.getMonth()+1}. ${x.getDate()}.`:'';
 const nRows=()=>5;
@@ -401,6 +404,7 @@ document.addEventListener('input',e=>{
     d[k]=el.type==='checkbox'?el.checked:el.value;
     $$(`[data-k=${k}]`).forEach(o=>{if(o!==el){if(o.type==='checkbox')o.checked=el.checked;else o.value=el.value}});
     if(k==='days'){d.daysManual=el.value!=='';if(!d.daysManual){autoDays();el.value=d.days||''}else autoCum()}
+    if(k==='repDate'){d.repDateManual=true}
     if(k==='cum'){d.cumManual=el.value!=='';if(!d.cumManual)autoCum();else cumRef()}
     if(['start','end','hdate'].includes(k)){if(k==='start'&&d.end&&d.end<d.start){d.end=d.start;$('[data-k=end]').value=d.start}autoDays();$('[data-k=days]').value=d.days||'';buildDays();drawTerms()}
   }
@@ -732,7 +736,7 @@ function fit(){
 }
 const pvRO=new ResizeObserver(fit);pvRO.observe($('#pv'));addEventListener('resize',fit);
 
-function setTab(t){tab=t;reviewed=false;pendingAct=null;$('#issues').innerHTML='';$$('.bad').forEach(x=>x.classList.remove('bad'));$('#tApp').classList.toggle('on',t==='app');$('#tRep').classList.toggle('on',t==='rep');
+function setTab(t){tab=t;if(t==='rep')fixRepDate();reviewed=false;pendingAct=null;$('#issues').innerHTML='';$$('.bad').forEach(x=>x.classList.remove('bad'));$('#tApp').classList.toggle('on',t==='app');$('#tRep').classList.toggle('on',t==='rep');
   $$('.app').forEach(x=>x.hidden=t!=='app');$$('.rep').forEach(x=>x.hidden=t!=='rep');$('#n4').textContent=t==='app'?4:3;$('#n5').textContent=t==='app'?5:4;
   $$('.rep h2 b')[0].textContent=5;$$('.rep h2 b')[1].textContent=6;render();if(typeof curInfo==='function'&&document.getElementById('curInfo'))curInfo()}
 $('#tApp').onclick=()=>setTab('app');$('#tRep').onclick=()=>setTab('rep');
@@ -838,7 +842,7 @@ async function openItem(id,asRep){
     const j=await api({action:'mine',...who(),id});const src={...j.data};delete src._sig;delete src._ph;
     const keep={grade:d.grade,cls:d.cls,num:d.num,name:d.name,phone:d.phone};
     Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,{plans:[],reps:[]},src,keep);if(d.cumManual===undefined&&d.cum)d.cumManual=true;
-    if(asRep){if(!d.repDate)d.repDate=today();}
+    if(asRep){if(!d.repDate)d.repDate=today();d.repDateManual=false;fixRepDate()}
     photos.length=0;loadSigs();
     curId=asRep?null:id;dirty=false;save();showView('editor');fill();lockId(true);modeUI();buildDays();drawTerms();setTab(asRep||id.startsWith('rep-')?'rep':'app');curInfo();cumRef();$('#lMsg').textContent='';
     $('#revMsg').textContent=asRep?'신청서의 기본 정보와 서명을 옮겨 왔어요. 결과보고서 내용·사진을 채워 주세요.':'불러왔어요. 서명은 그대로 남아 있어요. 사진만 다시 올려 주세요.';$('#revMsg').style.color='#2e8b57';
@@ -1064,7 +1068,7 @@ function fieldName(k){
   if(N[k])return N[k];const el=document.querySelector(`[data-k="${k}"]`),l=el&&el.closest('label');return l?(l.childNodes[0].textContent||k).trim():k}
 function fv(v){if(v===true)return '체크';if(v===false)return '체크 안 함';const t=String(v??'').replace(/\s+/g,' ').trim();return t?`"${t.length>40?t.slice(0,40)+'…':t}"`:'(빈칸)'}
 function teditChanges(){
-  const o=TEDIT.orig||{},out=[],skip=/^(_|daysManual|cumManual|plans|reps|grade|cls|num|name)$/;
+  const o=TEDIT.orig||{},out=[],skip=/^(_|daysManual|cumManual|repDateManual|plans|reps|grade|cls|num|name)$/;
   new Set([...Object.keys(o),...Object.keys(d)]).forEach(k=>{if(skip.test(k))return;const a=o[k]??'',b=d[k]??'';if(JSON.stringify(a)!==JSON.stringify(b)&&!(a===''&&b===false||a===false&&b===''))out.push(`${fieldName(k)}: ${fv(a)} → ${fv(b)}`)});
   ['plans','reps'].forEach(k=>{const A=o[k]||[],B=d[k]||[];for(let i=0;i<Math.max(A.length,B.length);i++)if((A[i]||'')!==(B[i]||''))out.push(`${i+1}일차 ${k==='plans'?'활동 계획':'결과 내용'}: ${fv(A[i]||'')} → ${fv(B[i]||'')}`)});
   [0,1,2,3,4].forEach(i=>{if((TEDIT.ph[i]||'')!==(photos[i]||''))out.push(`${i+1}일차 사진: ${photos[i]?'바꿈':'뺌'}`)});
