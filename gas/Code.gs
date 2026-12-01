@@ -62,14 +62,17 @@ function doGet() { return out_({ ok: true, app: 'jw-field-trip' }); }
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, msg: '잘못된 요청입니다.' }); }
-  const lock = LockService.getScriptLock();
-  lock.waitLock(25000);
+  const f = { submit: submit_, draft: draft_, status: status_, mine: mine_, mypdf: mypdf_, tlist: tlist_, tget: tget_, treview: treview_, tedit: tedit_, tdelete: tdelete_, tresetpin: tresetpin_ }[b.action];
+  if (!f) return out_({ ok: false, msg: '알 수 없는 요청입니다.' });
+  // 읽기(로그인·목록·PDF 보기)는 잠그지 않고 동시에 처리, 쓰기만 한 줄로 세워 처리 — 많은 학생이 한꺼번에 써도 덜 막힘
+  const WRITE = { submit: 1, draft: 1, treview: 1, tedit: 1, tdelete: 1, tresetpin: 1 };
+  const lock = WRITE[b.action] ? LockService.getScriptLock() : null;
   try {
-    const f = { submit: submit_, draft: draft_, status: status_, mine: mine_, mypdf: mypdf_, tlist: tlist_, tget: tget_, treview: treview_, tedit: tedit_, tdelete: tdelete_, tresetpin: tresetpin_ }[b.action];
-    return out_(f ? f(b) : { ok: false, msg: '알 수 없는 요청입니다.' });
+    if (lock && !lock.tryLock(28000)) return out_({ ok: false, msg: '지금 요청이 몰려 있어요. 10초 뒤에 다시 눌러 주세요.' });
+    return out_(f(b));
   } catch (err) {
     return out_({ ok: false, msg: String(err && err.message || err) });
-  } finally { lock.releaseLock(); }
+  } finally { if (lock) { try { lock.releaseLock(); } catch (e) { } } }
 }
 
 function rows_() {

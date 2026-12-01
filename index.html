@@ -783,7 +783,7 @@ async function pageCanvases(){ // 미리보기 페이지를 A4 한 장씩 고해
 async function makePdf(fix){ // 담임 검토 요청용(내부 전송)
   if(!window.jspdf)throw new Error('PDF 만드는 도구를 불러오지 못했어요. 카톡 안 브라우저라면 크롬·삼성인터넷으로 열어 주세요.');
   const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:'mm',format:'a4'}),cs=await pageCanvases();if(fix)await fix(cs);
-  cs.forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297)});
+  cs.forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.8),'JPEG',0,0,210,297)});
   return pdf.output('blob');
 }
 async function makeImages(){ // 학생 저장용: 페이지마다 JPG 한 장 (나이스 첨부 미리보기용)
