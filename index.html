@@ -522,6 +522,8 @@ const ymdDot=(s,f)=>{const x=pd(s);return x?f(ymd(x)):''};
 const page=(i,body)=>`<div class="page"><img class="bg" src="${BG[i]}" alt="">${body}</div>`;
 /* 결과 4줄 나누기: 원본 줄 너비·10pt 맑은 고딕 기준 */
 const cvs=document.createElement('canvas').getContext('2d');
+function repPct(i){const f0=FM[`rl${i}_0`],v=d.reps[i]||'';if(!f0||!v.trim())return 0;const wpt=f0.R-f0.x-1.5,L=wrap(v,wpt);cvs.font=`10pt ${FF.m}`;const W=wpt*96/72;
+  return Math.round(((L.length>4?L.length:(L.length-1)+Math.min(1,cvs.measureText(L[L.length-1].t).width/W)))/4*100)}
 function repMeter(i){ // 서식 4줄 칸 기준 채움 %
   const el=document.querySelector(`[data-meter="${i}"]`);if(!el)return;const f0=FM[`rl${i}_0`];if(!f0)return;
   const wpt=f0.R-f0.x-1.5,v=d.reps[i]||'';
@@ -670,7 +672,7 @@ function check(){
     if(!(d.title||d.purpose))B('제목을 입력하세요',K('title'));
     days.forEach((x,i)=>{if(i>=nRows())return;const v=(d.reps[i]||'').trim();
       if(!v)B(`${lbl(i)} 결과 내용이 비어 있어요`,`[data-rep="${i}"]`);
-      else if(repLines[i]<4)W(`${lbl(i)} 분량이 ${repLines[i]}줄이에요(1일 4줄 꽉 채우기)`,`[data-rep="${i}"]`);
+      else if(repLines[i]<=4&&repPct(i)<90)E(`${lbl(i)} 분량이 부족해요(서식 4줄 칸의 ${repPct(i)}%). 90% 이상 채워야 보낼 수 있어요`,`[data-rep="${i}"]`);
       else if(repLines[i]>4)W(`${lbl(i)} 내용이 양식 4줄을 넘어요(${repLines[i]}줄). 줄여 주세요`,`[data-rep="${i}"]`);
       if(!photos[i])B(`${lbl(i)} 활동사진을 올리세요(1일 1사진 필수)`,`[data-ph="${i}"]`)});
     const rd=pd(d.repDate),e=pd(t?d.hdate:d.end);
