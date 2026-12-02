@@ -62,10 +62,10 @@ function doGet() { return out_({ ok: true, app: 'jw-field-trip' }); }
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, msg: '잘못된 요청입니다.' }); }
-  const f = { submit: submit_, draft: draft_, status: status_, mine: mine_, mypdf: mypdf_, tlist: tlist_, tget: tget_, treview: treview_, tedit: tedit_, tdelete: tdelete_, tresetpin: tresetpin_ }[b.action];
+  const f = { submit: submit_, draft: draft_, status: status_, mine: mine_, mypdf: mypdf_, tlist: tlist_, tget: tget_, treview: treview_, tedit: tedit_, tdelete: tdelete_, tresetpin: tresetpin_, tmail: tmail_ }[b.action];
   if (!f) return out_({ ok: false, msg: '알 수 없는 요청입니다.' });
   // 읽기(로그인·목록·PDF 보기)는 잠그지 않고 동시에 처리, 쓰기만 한 줄로 세워 처리 — 많은 학생이 한꺼번에 써도 덜 막힘
-  const WRITE = { submit: 1, draft: 1, treview: 1, tedit: 1, tdelete: 1, tresetpin: 1 };
+  const WRITE = { submit: 1, draft: 1, treview: 1, tedit: 1, tdelete: 1, tresetpin: 1, tmail: 1 };
   const lock = WRITE[b.action] ? LockService.getScriptLock() : null;
   try {
     if (lock && !lock.tryLock(28000)) return out_({ ok: false, msg: '지금 요청이 몰려 있어요. 10초 뒤에 다시 눌러 주세요.' });
@@ -156,6 +156,7 @@ function submit_(b) {
   else sh.appendRow(row);
   saveAssets_(sh, ri > 0 ? ri + 1 : sh.getLastRow(), ri > 0 ? v[ri][C['자산ID']] : '', b.assets, id);
   dropDraft_(sh, s, b.prevId, id);
+  notify_(s, doc, String(row[C['상태']]), str_(b.period, 60), str_(b.origin, 120));
   return { ok: true, id: id, status: String(row[C['상태']]) };
 }
 
@@ -225,7 +226,7 @@ function tlist_(b) {
   const t = teacher_(b), v = rows_().v, list = [];
   for (let i = 1; i < v.length; i++) if (v[i][C['ID']] && v[i][C['상태']] !== DRAFT && inScope_(t, v[i])) list.push(pub_(v[i]));
   list.sort((a, c) => String(c.at).localeCompare(String(a.at)));
-  return { ok: true, who: t.label, list: list };
+  return { ok: true, who: t.label, list: list, mail: mailOf_(t.grade, t.cls) };
 }
 function find_(t, id) {
   const r = rows_();
@@ -358,3 +359,32 @@ function treview_(b) {
   }
   return { ok: true, status: st, sync: sync };
 }
+
+
+/* 담임 알림: 검토 요청이 오면 담임 이메일로 알림(폰 Gmail 앱 알림으로 받음) — 설정 탭 E열 '알림 이메일' */
+const MAILCOL = 4;
+function confRow_(grade, cls) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(CONF), v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (String(v[i][0]).trim() === String(grade) && String(v[i][1]).trim() === String(cls)) return { sh: sh, i: i, v: v[i] };
+  return null;
+}
+function mailOf_(grade, cls) { const c = confRow_(grade, cls); return c ? String(c.v[MAILCOL] || '').trim() : ''; }
+function tmail_(b) {
+  const t = teacher_(b), m = str_(b.mail, 120);
+  if (m && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) throw new Error('이메일 주소를 확인하세요.');
+  const c = confRow_(t.grade, t.cls); if (!c) throw new Error('설정 탭에서 반을 찾지 못했어요.');
+  if (!String(c.sh.getRange(1, MAILCOL + 1).getValue())) c.sh.getRange(1, MAILCOL + 1).setValue('알림 이메일');
+  c.sh.getRange(c.i + 1, MAILCOL + 1).setValue(m);
+  if (b.origin) PropertiesService.getScriptProperties().setProperty('ORIGIN', str_(b.origin, 120));
+  if (m && b.test) MailApp.sendEmail(m, '[체험학습] 알림 테스트', t.label + ' 검토 요청 알림이 이 주소로 옵니다.\n폰 Gmail 앱(또는 메일 앱) 알림을 켜 두세요.');
+  return { ok: true, mail: m };
+}
+function notify_(s, doc, status, period, origin) {
+  try {
+    const m = mailOf_(s.grade, s.cls); if (!m) return;
+    const o = /^https:\/\/[\w.-]+$/.test(origin) ? origin : (PropertiesService.getScriptProperties().getProperty('ORIGIN') || '');
+    MailApp.sendEmail(m, '[체험학습] ' + s.grade + '-' + s.cls + ' ' + s.num + '번 ' + s.name + ' ' + DOCNAME[doc] + ' ' + status,
+      s.num + '번 ' + s.name + ' 학생이 ' + DOCNAME[doc] + ' 검토를 요청했어요.\n기간: ' + period + '\n\n' + (o ? '담임 검토 화면: ' + o + '/teacher.html' : '담임 검토 화면에서 확인하세요.'));
+  } catch (e) { }
+}
+function authMail() { MailApp.getRemainingDailyQuota(); } // 처음 한 번 실행해 메일 권한 허용

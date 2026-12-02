@@ -37,6 +37,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .tbar{align-items:center;gap:5px}.tbar button,.tbar a{padding:5px 9px!important;font-size:13px!important;min-height:32px!important}.tbar #filters{display:contents}.tbar #bCC{margin-left:auto}
 .tbar #bNeis{background:#c9861a!important;border-color:#c9861a!important;color:#fff!important;font-weight:800}.tbar #bNeis:hover{filter:brightness(1.08)}
+.tbar #bMail.on{border-color:#2f7d55!important;color:#6ee7a8!important}
 .tools a{display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--gt);background:var(--card);color:var(--gt);font-weight:700;border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px;box-sizing:border-box}
 .tools button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer;min-height:36px}
 .tools button.on{background:var(--g2);border-color:var(--g)}
@@ -137,7 +138,7 @@ button.rbc{cursor:pointer}.rbc.ok{border-color:#2f7d55;color:#6ee7a8}.rbc.mid{bo
   <section id="app" hidden>
     <div>
       <div class="tools seg" id="docSeg"></div>
-      <div class="tools tbar"><span id="filters" class="tools" style="margin:0"></span><button id="bRefresh">새로고침</button><button id="bLogout">로그아웃</button><button id="bNeis" title="나이스에서 내려받은 교외체험학습현황 목록 엑셀을 올리면 나이스 처리 상태(완결·상신중·미상신)를 함께 보여 줘요">📥 나이스(교외체험학습현황 목록) 엑셀 업로드</button><input type="file" id="fNeis" accept=".xlsx,.xls" hidden><a id="bCC" href="https://class-calendar-beryl.vercel.app" target="_blank" rel="noopener">📅 쉬운출결 열기</a></div>
+      <div class="tools tbar"><span id="filters" class="tools" style="margin:0"></span><button id="bRefresh">새로고침</button><button id="bLogout">로그아웃</button><button id="bMail" title="검토 요청이 오면 이메일(폰 Gmail 앱)·브라우저 알림">🔔 알림</button><button id="bNeis" title="나이스에서 내려받은 교외체험학습현황 목록 엑셀을 올리면 나이스 처리 상태(완결·상신중·미상신)를 함께 보여 줘요">📥 나이스(교외체험학습현황 목록) 엑셀 업로드</button><input type="file" id="fNeis" accept=".xlsx,.xls" hidden><a id="bCC" href="https://class-calendar-beryl.vercel.app" target="_blank" rel="noopener">📅 쉬운출결 열기</a></div>
       <div id="msg"></div>
       <div id="list"></div>
     </div>
@@ -289,9 +290,45 @@ function drawList(){
   document.querySelectorAll('[data-cpy]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [k,a]=G[+b.dataset.cpy];copyText(termText(k,a),b)});
   $('#bRoster').onclick=roster;repBoardBind();
 }
+
+/* ── 검토 요청 알림: 이메일(폰 Gmail 앱 알림) + 이 화면을 열어 두면 브라우저 알림 ── */
+let MAIL='',POLL=null,SEEN=null;
+const notiOn=()=>{try{return localStorage.getItem('jw-tnoti')==='1'}catch(e){return false}};
+function mailBtn(){const b=$('#bMail');if(b){b.textContent=MAIL||notiOn()?'🔔 알림 켜짐':'🔔 알림';b.classList.toggle('on',!!(MAIL||notiOn()))}}
+const pendKey=L=>new Set(L.filter(x=>/대기/.test(x.status)).map(x=>x.id+'|'+x.at));
+function startPoll(){clearInterval(POLL);if(!notiOn()||!cred)return;SEEN=pendKey(items);
+  POLL=setInterval(async()=>{if(document.hidden&&!('Notification' in window))return;
+    try{const j=await api({action:'tlist',...cred}),P=pendKey(j.list),nw=j.list.filter(x=>/대기/.test(x.status)&&!SEEN.has(x.id+'|'+x.at));SEEN=P;
+      if(!nw.length)return;items=j.list;drawList();
+      const t=nw.map(x=>`${x.num}번 ${x.name} ${x.doc}`).join(', ');say(`🔔 새 검토 요청: ${t}`);
+      document.title=`(${nw.length}) 새 검토 요청 · 담임 검토`;
+      if('Notification' in window&&Notification.permission==='granted'){const n=new Notification('체험학습 검토 요청',{body:t,tag:'jw-req'});n.onclick=()=>{focus();n.close()}}
+    }catch(e){}},60000)}
+addEventListener('focus',()=>{if(/새 검토 요청/.test(document.title))document.title='담임 검토 · 정왕고 체험학습 작성기'});
+$('#bMail').onclick=()=>{
+  const ov=document.createElement('div');ov.className='rov';
+  ov.innerHTML=`<div class="rbox" style="max-width:520px"><div class="rh"><b>🔔 검토 요청 알림</b><span><button class="btn" id="mClose">닫기</button></span></div><div class="rbody">
+  <p style="margin:0 0 6px"><b>① 이메일 알림</b> — 학생이 검토 요청을 보내면 이 주소로 메일이 와요. 폰(갤럭시) <b>Gmail 앱</b>에서 이 계정 알림을 켜 두면 앱을 안 열어도 팝업이 떠요.</p>
+  <input id="mAddr" type="email" placeholder="예) ○○○@goedu.kr" value="${esc(MAIL)}" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit">
+  <div style="display:flex;gap:6px;margin:8px 0 14px"><button class="btn ok" id="mSave">저장하고 테스트 메일 받기</button>${MAIL?'<button class="btn" id="mOff">이메일 알림 끄기</button>':''}</div>
+  <p style="margin:0 0 6px"><b>② 브라우저 알림</b> — 이 담임 화면을 PC·폰에 열어 둔 동안 1분마다 확인해서 새 요청이 오면 알림을 띄워요.</p>
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mNoti" ${notiOn()?'checked':''}> 이 기기에서 브라우저 알림 받기</label>
+  <p id="mMsg" style="margin:10px 0 0;color:var(--mute);font-size:13px"></p></div></div>`;
+  document.body.append(ov);const mm=t=>ov.querySelector('#mMsg').textContent=t;
+  ov.onclick=e=>{if(e.target===ov||e.target.id==='mClose')ov.remove()};
+  const setMail=async(m,test)=>{mm('저장하는 중…');try{const j=await api({action:'tmail',...cred,mail:m,test:test?1:0,origin:location.origin});MAIL=j.mail||'';mailBtn();mm(m?`저장했어요. ${m} 로 테스트 메일을 보냈어요. 메일함과 폰 알림을 확인하세요.`:'이메일 알림을 껐어요.')}catch(err){mm(/알 수 없는 요청/.test(err.message)?'앱스스크립트를 새 버전으로 다시 배포해야 쓸 수 있어요.':err.message)}};
+  ov.querySelector('#mSave').onclick=()=>{const m=ov.querySelector('#mAddr').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m))return mm('이메일 주소를 확인하세요.');setMail(m,true)};
+  const off=ov.querySelector('#mOff');if(off)off.onclick=()=>setMail('',false);
+  ov.querySelector('#mNoti').onchange=async e=>{
+    if(e.target.checked){if(!('Notification' in window)){mm('이 브라우저는 알림을 지원하지 않아요(카톡 안 브라우저 등). 크롬·삼성 인터넷에서 열어 주세요.');e.target.checked=false;return}
+      const p=await Notification.requestPermission();if(p!=='granted'){mm('브라우저에서 알림을 허용해야 해요(주소창 왼쪽 자물쇠 → 알림 허용).');e.target.checked=false;return}
+      try{localStorage.setItem('jw-tnoti','1')}catch(err){}startPoll();mm('켰어요. 이 화면이 열려 있는 동안 새 요청이 오면 알림이 떠요.')}
+    else{try{localStorage.removeItem('jw-tnoti')}catch(err){}clearInterval(POLL);mm('브라우저 알림을 껐어요.')}
+    mailBtn()};
+};
 async function load(){
   say('불러오는 중…');
-  try{const j=await api({action:'tlist',...cred});items=j.list;$('#who').textContent=j.who;try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`)}
+  try{const j=await api({action:'tlist',...cred});items=j.list;$('#who').textContent=j.who;MAIL=j.mail||'';mailBtn();try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`);if(!POLL)startPoll()}
   catch(e){say(e.message,true)}
 }
 async function open(id){
