@@ -66,6 +66,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .nl{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
 .nb{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
 .nb.nok{color:light-dark(#1e7a46,#7fdca4)}.nb.nmid{color:light-dark(#9a6a00,#f0c35a)}.nb.nno{color:light-dark(#c5221f,#ff8a80)}.nb.nnone{color:var(--mute)}
+.rboard{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.rboard summary{cursor:pointer;font-weight:700}.rboard summary small{font-weight:400;color:var(--mute)}.rbn{color:#f87171}
+.rbt{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.rbt>b{flex:0 0 auto;font-size:12px;color:var(--mute);min-width:120px;padding-top:3px}.rbt>div{display:flex;flex-wrap:wrap;gap:4px}
+.rbc{font:inherit;font-size:12px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);background:transparent;color:inherit;white-space:nowrap}.rbc i{font-style:normal;font-size:11px;opacity:.85}
+button.rbc{cursor:pointer}.rbc.ok{border-color:#2f7d55;color:#6ee7a8}.rbc.mid{border-color:#b7791f;color:#fbbf24}.rbc.no{border-color:#9b2c2c;color:#fca5a5}.rbc.bad{background:#7f1d1d;border-color:#7f1d1d;color:#fff}.rbc.pre{opacity:.55}
 .nsum{grid-column:1/-1;font-size:13px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:7px 10px}
 .ipov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}
 .ipbox{background:var(--card);color:var(--ink);border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:14px 16px}
@@ -235,22 +240,46 @@ function roster(){ // 요청 날짜별 승인 명단(번호순) — 학생 공�
   };
   ov.querySelector('#rCopy').onclick=async e=>{const t=head+'\n\n'+txt;try{await navigator.clipboard.writeText(t);e.target.textContent='복사됨 ✔'}catch(err){const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove();e.target.textContent='복사됨 ✔'}};
 }
+/* ── 결과보고서 제출 현황: 검토완료 신청서 ↔ 결과보고서 ── */
+let RBOPEN=true;
+const tdy=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
+function dueOf(e){if(!e)return '';const H=new Set(window.JW_HOLI||[]),t=new Date(e+'T00:00');let n=0;while(n<7){t.setDate(t.getDate()+1);const k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;if(t.getDay()%6&&!H.has(k))n++}
+  return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`}
+function repRows(){const T=tdy(),nm=v=>String(v||'').replace(/\s/g,'');
+  return items.filter(x=>x.doc==='신청서'&&x.status==='승인').map(a=>{const [s,e]=pr(a);
+    const r=items.filter(y=>y.doc==='결과보고서'&&String(y.num)===String(a.num)&&nm(y.name)===nm(a.name)&&pr(y)[0]===s).sort((p,q)=>String(q.at).localeCompare(String(p.at)))[0];
+    const tm=TERMS.find(t=>s>=t.s&&s<=t.e),due=tm&&tm.r||dueOf(e),st=r?(r.status==='승인'?'완료':r.status==='작성 중'?'작성중':r.status==='보완 요청'?'보완':'대기'):e>=T?'전':T>due?'지남':'미제출';
+    return {a,r,s,e,due,st}})}
+function repBoard(){
+  const R=repRows();if(!R.length)return '';
+  const C={완료:['✔ 검토완료','ok'],대기:['검토 대기','mid'],보완:['보완 중','mid'],작성중:['작성 중','no'],미제출:['미제출','no'],지남:['미제출·기한 지남','bad'],전:['체험 전·중','pre']};
+  const cnt=k=>R.filter(x=>x.st===k).length,miss=R.filter(x=>/미제출|지남|작성중/.test(x.st));
+  const G=groupByTerm(R.map(x=>Object.assign(Object.create(x.a),{_r:x})));
+  const chip=x=>{const [l,c]=C[x.st];return `<${x.r?`button data-id="${esc(x.r.id)}"`:'span'} class="rbc ${c}" title="${esc(spd(x.a.period))}${x.a.dest?' · '+esc(x.a.dest):''} · 보고서 기한 ${esc(mdS(x.due))}">${esc(x.a.num)} ${esc(x.a.name)} <i>${l}</i></${x.r?'button':'span'}>`};
+  return `<details class="rboard" ${RBOPEN?'open':''}><summary>📋 보고서 제출 현황 <small>(신청서 검토완료 ${R.length}건 기준) · 검토완료 ${cnt('완료')} · 검토 중 ${cnt('대기')+cnt('보완')} · <b class="rbn">미제출 ${cnt('미제출')+cnt('지남')+cnt('작성중')}</b>${cnt('지남')?` (기한 지남 ${cnt('지남')})`:''} · 체험 전·중 ${cnt('전')}</small></summary>
+  ${miss.length?`<div style="margin:6px 0"><button class="cpy" id="bMiss">📋 미제출 명단 복사</button></div>`:''}
+  ${G.map(([k,a])=>`<div class="rbt"><b>${esc(k)}</b><div>${a.map(o=>chip(o._r)).join('')}</div></div>`).join('')}</details>`;
+}
+function repBoardBind(){const d=document.querySelector('.rboard');if(!d)return;d.ontoggle=()=>{RBOPEN=d.open};
+  const b=$('#bMiss');if(b)b.onclick=e=>{e.stopPropagation();const M=repRows().filter(x=>/미제출|지남|작성중/.test(x.st)).sort((p,q)=>(+p.a.num||0)-(+q.a.num||0));
+    copyText(`📘 결과보고서 미제출 명단 (${M.length}명)\n`+M.map(x=>`${x.a.num}번 ${x.a.name} · ${spd(x.a.period)} · 기한 ${mdS(x.due)}${x.st==='지남'?' (기한 지남)':x.st==='작성중'?' (작성 중)':''}`).join('\n'),b)}}
 function drawList(){
   drawFilters();
   const f=FIL.find(x=>x[0]===filter)[2];let L=items.filter(docOk).filter(f);
   const sp=v=>String(v||'').replace(/(\d{4})-(\d{2})-(\d{2})/g,(m,y,mo,da)=>`${+mo}/${+da}`).replace(/\s*~\s*/,'~');
   const card=x=>`<button class="it ${cur&&cur.id===x.id?'on':''}" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.num)}번 ${esc(x.name)} <span class="dt ${x.doc==='결과보고서'?'rep':'app'}">${x.doc==='결과보고서'?'📘 보고서':'📝 신청서'}</span></b>${badge(x.status)}</div>
     <div class="s" title="${esc(x.period)} · ${esc(x.dest||'')} · 요청 ${esc(x.at)}">${esc(sp(x.period))}${x.dest?` · ${esc(x.dest)}`:''} · 요청 ${esc(sp(String(x.at||'').slice(0,16)))}${x.count>1?` (${esc(x.count)}번째)`:''}</div>${NEIS?`<div class="nl">${neisBadge(x)}</div>`:''}</button>`;
-  if(!L.length){$('#list').innerHTML=neisSummary()+'<p class="empty">해당하는 요청이 없어요.</p>';return}
+  const RB=DOC==='결과보고서'?repBoard():'';
+  if(!L.length){$('#list').innerHTML=neisSummary()+RB+'<p class="empty">해당하는 요청이 없어요.</p>';repBoardBind();return}
   if(filter==='전체'){const P=x=>/대기/.test(x.status)?0:x.status==='보완 요청'?1:2;L=[...L].sort((a,b)=>P(a)-P(b)||String(b.at).localeCompare(String(a.at)))}
   const fx=DOC==='결과보고서'&&items.some(x=>x.doc==='결과보고서'&&/대기/.test(x.status))?'<div class="nsum" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>검토 전 결과보고서의 작성일이 체험 끝난 날보다 앞이면 한 번에 고칠 수 있어요.</span><button class="cpy" id="bFixDate">📅 작성일 확인</button></div>':'';
-  if(filter!=='승인'){$('#list').innerHTML=neisSummary()+fx+L.map(card).join('');const fb=$('#bFixDate');if(fb)fb.onclick=()=>fixDates(fb);return}
+  if(filter!=='승인'){$('#list').innerHTML=neisSummary()+RB+fx+L.map(card).join('');repBoardBind();const fb=$('#bFixDate');if(fb)fb.onclick=()=>fixDates(fb);return}
   const isNone=x=>{const n=neisOf(x);return n&&n.st==='없음'};
   const G=groupByTerm(NEIS&&NONLY?L.filter(isNone):L);
-  $('#list').innerHTML=neisSummary()+`<button class="btn ok" id="bRoster" style="width:100%;margin-bottom:8px">📋 검토완료 명단 보기 (학생 공지용)</button>`+G.map(([k,a],gi)=>`<div class="dayh"><span>${esc(k)} · ${a.length}건</span><span style="display:flex;gap:6px">${NEIS?`<button class="cpy${NONLY?' on':''}" data-nonly>${NONLY?'✔ 나이스 없음만 보는 중 · 전체 보기':`나이스 없음만 보기 (${a.filter(isNone).length})`}</button>`:''}<button class="cpy" data-cpy="${gi}">📋 명단 복사</button></span></div>${a.map(card).join('')}`).join('');
+  $('#list').innerHTML=neisSummary()+RB+`<button class="btn ok" id="bRoster" style="width:100%;margin-bottom:8px">📋 검토완료 명단 보기 (학생 공지용)</button>`+G.map(([k,a],gi)=>`<div class="dayh"><span>${esc(k)} · ${a.length}건</span><span style="display:flex;gap:6px">${NEIS?`<button class="cpy${NONLY?' on':''}" data-nonly>${NONLY?'✔ 나이스 없음만 보는 중 · 전체 보기':`나이스 없음만 보기 (${a.filter(isNone).length})`}</button>`:''}<button class="cpy" data-cpy="${gi}">📋 명단 복사</button></span></div>${a.map(card).join('')}`).join('');
   document.querySelectorAll('[data-nonly]').forEach(b=>b.onclick=e=>{e.stopPropagation();NONLY=!NONLY;drawList()});
   document.querySelectorAll('[data-cpy]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [k,a]=G[+b.dataset.cpy];copyText(termText(k,a),b)});
-  $('#bRoster').onclick=roster;
+  $('#bRoster').onclick=roster;repBoardBind();
 }
 async function load(){
   say('불러오는 중…');
