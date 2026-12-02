@@ -246,17 +246,25 @@ const tdy=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth
 function dueOf(e){if(!e)return '';const H=new Set(window.JW_HOLI||[]),t=new Date(e+'T00:00');let n=0;while(n<7){t.setDate(t.getDate()+1);const k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;if(t.getDay()%6&&!H.has(k))n++}
   return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`}
 function repRows(){const T=tdy(),nm=v=>String(v||'').replace(/\s/g,'');
-  return items.filter(x=>x.doc==='신청서'&&x.status==='승인').map(a=>{const [s,e]=pr(a);
+  const out=items.filter(x=>x.doc==='신청서'&&x.status==='승인').map(a=>{const [s,e]=pr(a);
     const r=items.filter(y=>y.doc==='결과보고서'&&String(y.num)===String(a.num)&&nm(y.name)===nm(a.name)&&pr(y)[0]===s).sort((p,q)=>String(q.at).localeCompare(String(p.at)))[0];
     const tm=TERMS.find(t=>s>=t.s&&s<=t.e),due=tm&&tm.r||dueOf(e),st=r?(r.status==='승인'?'완료':r.status==='작성 중'?'작성중':r.status==='보완 요청'?'보완':'대기'):e>=T?'전':T>due?'지남':'미제출';
-    return {a,r,s,e,due,st}})}
+    return {a,r,s,e,due,st}});
+  const used=new Set(out.filter(x=>x.r).map(x=>x.r.id)); // 종이로 신청해 앱에 신청서가 없는 보고서도 넣음
+  items.filter(y=>y.doc==='결과보고서'&&!used.has(y.id)).forEach(r=>{const [s,e]=pr(r),tm=TERMS.find(t=>s>=t.s&&s<=t.e);
+    if(out.some(x=>x.r&&String(x.a.num)===String(r.num)&&x.s===s))return;
+    out.push({a:r,r,s,e,due:tm&&tm.r||dueOf(e),paper:true,st:r.status==='승인'?'완료':r.status==='작성 중'?'작성중':r.status==='보완 요청'?'보완':'대기'})});
+  if(NEIS)NEIS.rows.forEach(n=>{if(!n.as||out.some(x=>String(x.a.num)===n.num&&x.s===n.as))return; // 나이스에만 있는 신청(종이 신청 등)
+    const tm=TERMS.find(t=>n.as>=t.s&&n.as<=t.e),e=n.ae||n.as,due=tm&&tm.r||dueOf(e);
+    out.push({a:{num:n.num,name:n.name,period:`${n.as} ~ ${e}`},r:null,s:n.as,e,due,paper:true,st:e>=T?'전':T>due?'지남':'미제출'})});
+  return out}
 function repBoard(){
   const R=repRows();if(!R.length)return '';
   const C={완료:['✔ 검토완료','ok'],대기:['검토 대기','mid'],보완:['보완 중','mid'],작성중:['작성 중','no'],미제출:['미제출','no'],지남:['미제출·기한 지남','bad'],전:['체험 전·중','pre']};
   const cnt=k=>R.filter(x=>x.st===k).length,miss=R.filter(x=>/미제출|지남|작성중/.test(x.st));
   const G=groupByTerm(R.map(x=>Object.assign(Object.create(x.a),{_r:x})));
-  const chip=x=>{const [l,c]=C[x.st];return `<${x.r?`button data-id="${esc(x.r.id)}"`:'span'} class="rbc ${c}" title="${esc(spd(x.a.period))}${x.a.dest?' · '+esc(x.a.dest):''} · 보고서 기한 ${esc(mdS(x.due))}">${esc(x.a.num)} ${esc(x.a.name)} <i>${l}</i></${x.r?'button':'span'}>`};
-  return `<details class="rboard" ${RBOPEN?'open':''}><summary>📋 보고서 제출 현황 <small>(신청서 검토완료 ${R.length}건 기준) · 검토완료 ${cnt('완료')} · 검토 중 ${cnt('대기')+cnt('보완')} · <b class="rbn">미제출 ${cnt('미제출')+cnt('지남')+cnt('작성중')}</b>${cnt('지남')?` (기한 지남 ${cnt('지남')})`:''} · 체험 전·중 ${cnt('전')}</small></summary>
+  const chip=x=>{const [l,c]=C[x.st];return `<${x.r?`button data-id="${esc(x.r.id)}"`:'span'} class="rbc ${c}" title="${esc(spd(x.a.period))}${x.a.dest?' · '+esc(x.a.dest):''} · 보고서 기한 ${esc(mdS(x.due))}">${esc(x.a.num)} ${esc(x.a.name)} <i>${l}${x.paper?' · 앱 신청서 없음':''}</i></${x.r?'button':'span'}>`};
+  return `<details class="rboard" ${RBOPEN?'open':''}><summary>📋 보고서 제출 현황 <small>(앱 신청서 검토완료${NEIS?' + 나이스 신청':''} + 종이 신청 후 앱 보고서, ${R.length}건) · 검토완료 ${cnt('완료')} · 검토 중 ${cnt('대기')+cnt('보완')} · <b class="rbn">미제출 ${cnt('미제출')+cnt('지남')+cnt('작성중')}</b>${cnt('지남')?` (기한 지남 ${cnt('지남')})`:''} · 체험 전·중 ${cnt('전')}</small></summary>
   ${miss.length?`<div style="margin:6px 0"><button class="cpy" id="bMiss">📋 미제출 명단 복사</button></div>`:''}
   ${G.map(([k,a])=>`<div class="rbt"><b>${esc(k)}</b><div>${a.map(o=>chip(o._r)).join('')}</div></div>`).join('')}</details>`;
 }
