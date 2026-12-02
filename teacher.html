@@ -91,6 +91,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 :root[data-theme=dark] #msg{color:#8fd1ae}
 .err{color:#e2553f!important}
 #pages{display:flex;flex-direction:column;gap:12px}
+@media(min-width:901px){#pages.two{flex-direction:row;gap:10px;justify-content:center;align-items:flex-start}#pages.two .pg{margin:0;flex:0 0 auto}}
 .pgsticky{}
 @media(min-width:901px){#app>div:first-child{position:sticky;top:12px;align-self:start}}
 .pg{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;width:min(100%,var(--pw,100%));margin:0 auto}
@@ -278,7 +279,7 @@ async function open(id){
     $('#bHl').onclick=e=>{const off=$('#pages').classList.toggle('nohl');e.target.textContent=off?'형광펜 켜기':'형광펜 끄기'};
     $('#bPut').onclick=()=>{const L=(lastAudit||[]).filter(x=>x.lv!=='i');if(!L.length){say('넣을 점검 항목이 없어요.');return}
       const t=L.map((x,i)=>`${i+1}. ${x.m}`).join('\n');$('#cm').value=($('#cm').value.trim()?$('#cm').value.trim()+'\n':'')+t;$('#cm').focus()};
-    await drawPages();runAudit();
+    await drawPages();runAudit();sizeDetail();
     {const bi=$('#bImg');if(bi)bi.onclick=()=>saveImgs(bi)}
     $('#bOk2').onclick=()=>review('승인');$('#bDel').onclick=delItem;$('#bPin').onclick=resetPin;$('#bEdit').onclick=()=>location.href='./?tedit='+encodeURIComponent(cur.id);$('#bFix2').onclick=()=>{$('#cm').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#cm').focus({preventScroll:true}),300)};
     $('#bOk').onclick=()=>review('승인');$('#bFix').onclick=()=>review('보완 요청');
@@ -370,6 +371,12 @@ function audit(d,item){
 function sizeDetail(){ // PC: 서식 한 장이 화면 높이에 딱 맞게 고정, 남는 폭은 왼쪽 목록에
   const app=$('#app');if(!app)return;
   if(innerWidth<=900){app.style.removeProperty('--pw');app.style.removeProperty('--dw');return}
+  const box=$('#pages'),two=!!(box&&cur&&cur.doc==='결과보고서');box&&box.classList.toggle('two',two);
+  if(two){ // 결과보고서 2쪽: 나란히, 스크롤 없이 한 화면에
+    const top=box.getBoundingClientRect().top+scrollY,H=Math.max(420,innerHeight-top-14),dwMax=innerWidth-440;
+    let pw=Math.round(H*595.28/841.89);const need=2*pw+10+64;
+    const dw=Math.max(680,Math.min(need,dwMax));if(need>dw)pw=Math.floor((dw-74)/2);
+    app.style.setProperty('--pw',pw+'px');app.style.setProperty('--dw',dw+'px');return}
   const pw=Math.round((innerHeight-150)*595.28/841.89); /* 아래 고정 버튼 줄만큼 뺌 */
   app.style.setProperty('--pw',pw+'px');
   app&&app.style.setProperty('--dw',Math.max(680,Math.min(pw+64,innerWidth-440))+'px');
@@ -440,7 +447,7 @@ async function fixDates(btn){ // 검토 전 결과보고서: 작성일이 체험
 }
 async function drawPages(){
   setTimeout(prepImgs,300);
-  pageEls=[];const box=$('#pages');if(!pdfBytes||!box)return;
+  pageEls=[];const box=$('#pages');if(!pdfBytes||!box)return;sizeDetail();
   if(!window.pdfjsLib){box.innerHTML=`<iframe class="pdf" src="${pdfUrl}" title="학생이 보낸 서류" style="width:100%;height:78vh;border:0"></iframe>`;return}
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const doc=await pdfjsLib.getDocument({data:pdfBytes.slice()}).promise;box.innerHTML='';
