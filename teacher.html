@@ -189,7 +189,8 @@ async function copyText(t,btn){try{await navigator.clipboard.writeText(t)}catch(
   if(btn){const o=btn.textContent;btn.textContent='복사됨 ✔';setTimeout(()=>btn.textContent=o,1500)}}
 /* ── 나이스 엑셀(교외체험학습 목록) 대조: 완결 / 상신중 / 미상신 ── */
 const nkey=()=>`jw-neis-${cred.grade}-${cred.cls}`;
-let NEIS=null,NONLY=false; // NONLY: 나이스 없음만 보기
+let NEIS=null,NONLY=false,CC=null; // CC: 쉬운출결의 이 반 체험학습 기록
+ // NONLY: 나이스 없음만 보기
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('엑셀 읽기 도구를 불러오지 못했어요.'));document.head.append(sc)})}
 const nd=v=>{const m=String(v||'').match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''};
 const nrange=v=>{const a=String(v||'').split('~');return [nd(a[0]),nd(a[1]||a[0])]};
@@ -258,16 +259,21 @@ function repRows(){const T=tdy(),nm=v=>String(v||'').replace(/\s/g,'');
   if(NEIS)NEIS.rows.forEach(n=>{if(!n.as||out.some(x=>String(x.a.num)===n.num&&x.s===n.as))return; // 나이스에만 있는 신청(종이 신청 등)
     const tm=TERMS.find(t=>n.as>=t.s&&n.as<=t.e),e=n.ae||n.as,due=tm&&tm.r||dueOf(e);
     out.push({a:{num:n.num,name:n.name,period:`${n.as} ~ ${e}`},r:null,s:n.as,e,due,paper:true,st:e>=T?'전':T>due?'지남':'미제출'})});
+  if(CC)CC.forEach(c=>{if(!c.s)return;const e=c.e||c.s,done=c.d&&c.d.length&&c.rd&&c.rd.length>=c.d.length; // 쉬운출결에만 있는 체험학습(종이·나이스 신청)
+    const hit=out.find(x=>String(x.a.num)===String(c.num)&&x.s<=e&&x.e>=c.s);
+    if(hit){if(done&&!hit.r&&hit.st!=='완료')hit.st='받음';return}
+    const tm=TERMS.find(t=>c.s>=t.s&&c.s<=t.e),due=tm&&tm.r||dueOf(e);
+    out.push({a:{num:c.num,name:c.name,period:`${c.s} ~ ${e}`},r:null,s:c.s,e,due,paper:true,cc:true,st:done?'받음':e>=T?'전':T>due?'지남':'미제출'})});
   return out}
 function repBoard(){
   const R=repRows();if(!R.length)return '';
-  const C={완료:['✔ 검토완료','ok'],대기:['검토 대기','mid'],보완:['보완 중','mid'],작성중:['작성 중','no'],미제출:['미제출','no'],지남:['미제출·기한 지남','bad'],전:['체험 전·중','pre']};
+  const C={완료:['✔ 검토완료','ok'],받음:['✔ 보고서 받음(쉬운출결)','ok'],대기:['검토 대기','mid'],보완:['보완 중','mid'],작성중:['작성 중','no'],미제출:['미제출','no'],지남:['미제출·기한 지남','bad'],전:['체험 전·중','pre']};
   const cnt=k=>R.filter(x=>x.st===k).length,miss=R.filter(x=>/미제출|지남|작성중/.test(x.st));
   const G=groupByTerm(R.map(x=>Object.assign(Object.create(x.a),{_r:x})));
-  const chip=x=>{const [l,c]=C[x.st];return `<${x.r?`button data-id="${esc(x.r.id)}"`:'span'} class="rbc ${c}" title="${esc(spd(x.a.period))}${x.a.dest?' · '+esc(x.a.dest):''} · 보고서 기한 ${esc(mdS(x.due))}">${esc(x.a.num)} ${esc(x.a.name)} <i>${l}${x.paper?' · 앱 신청서 없음':''}</i></${x.r?'button':'span'}>`};
-  return `<details class="rboard" ${RBOPEN?'open':''}><summary>📋 보고서 제출 현황 <small>(앱 신청서 검토완료${NEIS?' + 나이스 신청':''} + 종이 신청 후 앱 보고서, ${R.length}건) · 검토완료 ${cnt('완료')} · 검토 중 ${cnt('대기')+cnt('보완')} · <b class="rbn">미제출 ${cnt('미제출')+cnt('지남')+cnt('작성중')}</b>${cnt('지남')?` (기한 지남 ${cnt('지남')})`:''} · 체험 전·중 ${cnt('전')}</small></summary>
+  const chip=x=>{const [l,c]=C[x.st];return `<${x.r?`button data-id="${esc(x.r.id)}"`:'span'} class="rbc ${c}" title="${esc(spd(x.a.period))}${x.a.dest?' · '+esc(x.a.dest):''} · 보고서 기한 ${esc(mdS(x.due))}">${esc(x.a.num)} ${esc(x.a.name)} <i>${l}${x.paper?(x.cc?' · 쉬운출결 기록':' · 앱 신청서 없음'):''}</i></${x.r?'button':'span'}>`};
+  return `<details class="rboard" ${RBOPEN?'open':''}><summary>📋 보고서 제출 현황 <small>(앱 신청서 검토완료${NEIS?' + 나이스 신청':''}${CC?' + 쉬운출결 체험학습':''} + 종이 신청 후 앱 보고서, ${R.length}건) · 검토완료 ${cnt('완료')}${cnt('받음')?` · 쉬운출결 보고서 받음 ${cnt('받음')}`:''} · 검토 중 ${cnt('대기')+cnt('보완')} · <b class="rbn">미제출 ${cnt('미제출')+cnt('지남')+cnt('작성중')}</b>${cnt('지남')?` (기한 지남 ${cnt('지남')})`:''} · 체험 전·중 ${cnt('전')}</small></summary>
   ${miss.length?`<div style="margin:6px 0"><button class="cpy" id="bMiss">📋 미제출 명단 복사</button></div>`:''}
-  ${G.map(([k,a])=>`<div class="rbt"><b>${esc(k)}</b><div>${a.map(o=>chip(o._r)).join('')}</div></div>`).join('')}</details>`;
+  ${G.map(([k,a])=>{const rk={지남:0,미제출:1,작성중:2,보완:3,대기:4,전:5,받음:6,완료:7},L=a.map(o=>o._r).sort((p,q)=>rk[p.st]-rk[q.st]||(+p.a.num||0)-(+q.a.num||0)),m=L.filter(x=>/미제출|지남|작성중/.test(x.st)).length;return `<div class="rbt"><b>${esc(k)}${m?` <span class="rbn">· 미제출 ${m}</span>`:''}</b><div>${L.map(chip).join('')}</div></div>`}).join('')}</details>`;
 }
 function repBoardBind(){const d=document.querySelector('.rboard');if(!d)return;d.ontoggle=()=>{RBOPEN=d.open};
   const b=$('#bMiss');if(b)b.onclick=e=>{e.stopPropagation();const M=repRows().filter(x=>/미제출|지남|작성중/.test(x.st)).sort((p,q)=>(+p.a.num||0)-(+q.a.num||0));
@@ -299,7 +305,7 @@ const pendKey=L=>new Set(L.filter(x=>/대기/.test(x.status)).map(x=>x.id+'|'+x.
 function startPoll(){clearInterval(POLL);if(!notiOn()||!cred)return;SEEN=pendKey(items);
   POLL=setInterval(async()=>{if(document.hidden&&!('Notification' in window))return;
     try{const j=await api({action:'tlist',...cred}),P=pendKey(j.list),nw=j.list.filter(x=>/대기/.test(x.status)&&!SEEN.has(x.id+'|'+x.at));SEEN=P;
-      if(!nw.length)return;items=j.list;drawList();
+      CC=j.cc||CC;if(!nw.length)return;items=j.list;drawList();
       const t=nw.map(x=>`${x.num}번 ${x.name} ${x.doc}`).join(', ');say(`🔔 새 검토 요청: ${t}`);
       document.title=`(${nw.length}) 새 검토 요청 · 담임 검토`;
       if('Notification' in window&&Notification.permission==='granted'){const n=new Notification('체험학습 검토 요청',{body:t,tag:'jw-req'});n.onclick=()=>{focus();n.close()}}
@@ -328,7 +334,7 @@ $('#bMail').onclick=()=>{
 };
 async function load(){
   say('불러오는 중…');
-  try{const j=await api({action:'tlist',...cred});items=j.list;$('#who').textContent=j.who;MAIL=j.mail||'';mailBtn();try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`);if(!POLL)startPoll()}
+  try{const j=await api({action:'tlist',...cred});items=j.list;CC=j.cc||null;$('#who').textContent=j.who;MAIL=j.mail||'';mailBtn();try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`);if(!POLL)startPoll()}
   catch(e){say(e.message,true)}
 }
 async function open(id){
@@ -601,7 +607,7 @@ $('#bLogout').onclick=()=>{try{sessionStorage.removeItem('jw-t');localStorage.re
 async function login(c){
   $('#lmsg').textContent='확인하는 중…';$('#lmsg').className='';
   try{const j=await api({action:'tlist',...c});cred=c;try{localStorage.setItem('jw-t',JSON.stringify(c))}catch(e){}
-    $('#login').hidden=true;$('#app').hidden=false;items=j.list;$('#who').textContent=j.who;try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`);
+    $('#login').hidden=true;$('#app').hidden=false;items=j.list;CC=j.cc||null;$('#who').textContent=j.who;try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`);
     const op=new URLSearchParams(location.search).get('open');if(!op){let m='';try{m=sessionStorage.getItem('jw-tmsg')||'';sessionStorage.removeItem('jw-tmsg')}catch(e){}if(m){say(m.split('\n')[0]);const nx=items.find(x=>/대기/.test(x.status));$('#detail').innerHTML=`<p class="tnote">${esc(m)}</p><div class="empty">왼쪽 목록에서 다음 학생을 고르세요.${nx?`<br><button class="btn ok" id="bNext" style="margin-top:14px">다음 검토 대기: ${esc(nx.name)} 열기</button>`:''}</div>`;if(nx)$('#bNext').onclick=()=>open(nx.id)}}if(op&&items.some(x=>x.id===op)){history.replaceState(null,'','teacher.html');await open(op);let m='';try{m=sessionStorage.getItem('jw-tmsg')||'';sessionStorage.removeItem('jw-tmsg')}catch(e){}if(m){say(m);const n=document.createElement('p');n.className='tnote';n.textContent=m;$('#detail').prepend(n)}}}
   catch(e){$('#lmsg').textContent=e.message;$('#lmsg').className='err';$('#login').hidden=false;$('#app').hidden=true}
 }

@@ -226,7 +226,22 @@ function tlist_(b) {
   const t = teacher_(b), v = rows_().v, list = [];
   for (let i = 1; i < v.length; i++) if (v[i][C['ID']] && v[i][C['상태']] !== DRAFT && inScope_(t, v[i])) list.push(pub_(v[i]));
   list.sort((a, c) => String(c.at).localeCompare(String(a.at)));
-  return { ok: true, who: t.label, list: list, mail: mailOf_(t.grade, t.cls) };
+  return { ok: true, who: t.label, list: list, mail: mailOf_(t.grade, t.cls), cc: ccList_(t) };
+}
+/* 쉬운출결(기록함)의 이 반 체험학습 기록 — 종이·나이스로만 신청한 학생도 보고서 현황에 넣기 위함. 2분 캐시. */
+function ccList_(t) {
+  const p = PropertiesService.getScriptProperties(), url = p.getProperty('CC_URL'), key = p.getProperty('CC_KEY');
+  if (!url || !key || !/^\d+$/.test(String(t.cls || ''))) return null;
+  const user = String(t.grade) + String(t.cls).padStart(2, '0'), cache = CacheService.getScriptCache(), ck = 'cc_' + user;
+  const hit = cache.get(ck); if (hit) { try { return JSON.parse(hit); } catch (e) { } }
+  try {
+    const res = UrlFetchApp.fetch(url + '/api/experience-intake?username=' + user, { method: 'get', headers: { 'x-intake-key': key }, muteHttpExceptions: true, followRedirects: false });
+    if (res.getResponseCode() !== 200) return null;
+    const j = JSON.parse(res.getContentText()); if (!j.ok) return null;
+    const out = (j.records || []).map(r => ({ num: String(r.num), name: r.name, s: r.start, e: r.end, d: r.dates, rd: r.reportDates }));
+    const text = JSON.stringify(out); if (text.length < 90000) cache.put(ck, text, 120);
+    return out;
+  } catch (e) { return null; }
 }
 function find_(t, id) {
   const r = rows_();
