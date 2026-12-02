@@ -1004,7 +1004,7 @@ const IDK=['grade','cls','num','name','phone'];
 const num2=v=>String(v||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
 function lockId(on){IDK.forEach(k=>$$(`[data-k=${k}]`).forEach(el=>{if(el.tagName==='SELECT')el.disabled=on;else el.readOnly=on}))}
 function enter(sv){
-  const same=d.name===sv.name&&String(d.cls)===sv.cls&&String(d.num)===sv.num&&String(d.grade)===sv.grade;
+  const same=d.name===sv.name&&String(d.grade)===sv.grade; // 반·번호를 잘못 넣어 다시 로그인해도 쓰던 내용은 유지
   if(d.name&&!same){Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,{type:'day',ampm:'am',purpose:DEF_PURPOSE,form:'',plans:[],reps:[],appDate:today(),repDate:today(),daysManual:false,c1:true,safe:true})}
   Object.assign(d,{grade:sv.grade,cls:sv.cls,num:sv.num,name:sv.name,phone:sv.phone});save();
   $('#pin').value=sv.pin;$('#gate').hidden=true;$('#who').hidden=false;
@@ -1042,8 +1042,8 @@ $('#gTch').onsubmit=async e=>{
   try{await api({action:'tlist',...c});localStorage.setItem('jw-t',JSON.stringify(c));location.href='teacher.html'}
   catch(err){m.style.color='';m.textContent=err.message}
 };
-$('#bLogout').onclick=()=>modal('<h3>로그아웃할까요?</h3><p>이 기기에 임시 저장된 작성 내용도 함께 지워요. 검토 요청을 보낸 신청은 다음에 로그인해서 다시 불러올 수 있어요.</p>',
-  [{label:'로그아웃',p:true,fn:()=>{try{sessionStorage.removeItem('jw-s');localStorage.removeItem('jw-s');localStorage.removeItem(KEY)}catch(e){}ck.set('jw_s','');location.reload()}},{label:'취소'}]);
+$('#bLogout').onclick=()=>modal('<h3>로그아웃할까요?</h3><p>쓰던 내용은 이 기기에 남아 있어서, 같은 이름으로 다시 로그인하면 이어서 쓸 수 있어요(반·번호를 잘못 넣었을 때도 그대로). 다른 사람이 로그인하면 지워져요.</p>',
+  [{label:'로그아웃',p:true,fn:()=>{try{sessionStorage.removeItem('jw-s');localStorage.removeItem('jw-s')}catch(e){}ck.set('jw_s','');location.reload()}},{label:'취소'}]);
 async function teacherEdit(){
   $('#gate').hidden=true;$('#who').hidden=false;$('#bLocker').hidden=true;$('#bLogout').hidden=true;
   $('#whoName').textContent='담임 수정 모드 · 불러오는 중…';
