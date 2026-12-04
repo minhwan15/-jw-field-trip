@@ -328,7 +328,7 @@ function drawQuick(){
     say(`✅ ${ok}건 검토완료했어요.${fail.length?' 실패: '+fail.join(', '):''}`,!!fail.length);await load()};
   $('#list').onclick=async e=>{const t=e.target,id=t.dataset.qok||t.dataset.qfix||t.dataset.qopen||t.dataset.qsend;if(!id)return;e.stopPropagation();
     const row=t.closest('.qrow'),x=items.find(y=>y.id===id);
-    if(t.dataset.qopen){setQuick(false);open(id);return}
+    if(t.dataset.qopen){open(id);return}
     if(t.dataset.qfix){row.classList.toggle('fixing');row.querySelector('textarea').focus();return}
     const st=t.dataset.qok?'승인':'보완 요청',cm=t.dataset.qsend?row.querySelector('textarea').value.trim():'';
     if(st==='보완 요청'&&!cm){say('보완할 내용을 적어 주세요.',true);return}
@@ -337,8 +337,8 @@ function drawQuick(){
   qLoad(L,()=>{if(QUICK)drawQuickRows(L)});
 }
 function drawQuickRows(L){L.forEach(x=>{const r=document.querySelector(`.qrow[data-q="${CSS.escape(x.id)}"]`);if(r&&!r.classList.contains('done')){const t=document.createElement('div');t.innerHTML=qRow(x);r.replaceWith(t.firstElementChild)}})}
-function setQuick(on){QUICK=on;const qb=$('#bQuick');if(qb)qb.classList.toggle('on',on);$('#app').classList.toggle('quick',on);try{localStorage.setItem('jw-tquick',on?'1':'')}catch(e){}drawList()}
-try{QUICK=localStorage.getItem('jw-tquick')==='1'}catch(e){}
+function setQuick(on){QUICK=on;const qb=$('#bQuick');if(qb)qb.classList.toggle('on',on);$('#app').classList.toggle('quick',on);try{localStorage.setItem('jw-tquick2',on?'1':'0')}catch(e){}drawList()}
+QUICK=true;try{QUICK=localStorage.getItem('jw-tquick2')!=='0'}catch(e){} // 기본 화면은 빠른 검토
 
 function drawList(){
   drawFilters();
@@ -403,6 +403,7 @@ async function load(){
   catch(e){say(e.message,true)}
 }
 async function open(id){
+  if(QUICK){QUICK=false;const qb=$('#bQuick');if(qb)qb.classList.remove('on')} // 서류를 열 땐 잠시 자세히 보기로(설정은 그대로)
   cur=items.find(x=>x.id===id);drawList();$('#app').classList.add('showd');window.scrollTo(0,0);
   $('#detail').innerHTML='<p class="empty">서류를 불러오는 중…</p>';
   try{
@@ -669,6 +670,7 @@ function doneView(nm,st){ // 처리 후 목록으로 돌아가기
   const nx=items.find(x=>/대기/.test(x.status));
   $('#detail').innerHTML=`<div class="empty"><div style="font-size:40px">${st==='승인'?'✅':'📝'}</div><b style="font-size:18px;color:var(--ink)">${esc(nm)} 학생 ${esc(st==='승인'?'검토완료':st)} 처리됨</b><br>왼쪽 목록에서 다음 학생을 고르세요.${nx?`<br><button class="btn ok" id="bNext" style="margin-top:14px">다음 검토 대기: ${esc(nx.name)} 열기</button>`:''}</div>`;
   if(nx)$('#bNext').onclick=()=>open(nx.id);
+  if(qPref()){filter='대기';setQuick(true)}
 }
 $('#filters').addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){filter=f.dataset.f;drawList()}});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)open(b.dataset.id)});
@@ -678,7 +680,8 @@ $('#fNeis').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     const d=new Date();NEIS={at:`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,file:f.name,rows};
     try{localStorage.setItem(nkey(),JSON.stringify(NEIS))}catch(err){}drawList();if(cur)open(cur.id);say(`📥 나이스 엑셀 ${rows.length}건을 대조했어요.`)}
   catch(err){say('❌ '+err.message)}};
-$('#back').onclick=()=>{$('#app').classList.remove('showd');window.scrollTo(0,0)};
+const qPref=()=>{try{return localStorage.getItem('jw-tquick2')!=='0'}catch(e){return true}};
+$('#back').onclick=()=>{$('#app').classList.remove('showd');window.scrollTo(0,0);if(qPref())setQuick(true)};
 $('#bLogout').onclick=()=>{try{sessionStorage.removeItem('jw-t');localStorage.removeItem('jw-t')}catch(e){}location.href='./'};
 async function login(c){
   $('#lmsg').textContent='확인하는 중…';$('#lmsg').className='';
