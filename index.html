@@ -875,8 +875,19 @@ function imgPanel(L,title){ // 쪽마다 따로 저장(브라우저가 여러 �
 async function pdfToLongJpg(doc){ // 모든 쪽을 위아래로 이어 붙인 한 장
   const cs=[];for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),vp=page.getViewport({scale:1100/page.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;cs.push(c)}
-  const gap=cs.length>1?16:0,W=Math.max(...cs.map(c=>c.width)),H=cs.reduce((a,c)=>a+c.height,0)+gap*(cs.length-1),o=document.createElement('canvas');o.width=W;o.height=H;
-  const g=o.getContext('2d');g.fillStyle='#bbb';g.fillRect(0,0,W,H);let y=0;cs.forEach(c=>{g.drawImage(c,0,y);y+=c.height+gap});return o;
+  // 쪽마다 위·아래 흰 여백을 잘라 내고(나이스 미리보기에서 덜 눌리게) 쪽 사이도 좁게 붙임
+  const box=c=>{const w=c.width,h=c.height,px=c.getContext('2d').getImageData(0,0,w,h).data,ink=(x,y)=>{const i=(y*w+x)*4;return px[i]<235||px[i+1]<235||px[i+2]<235};
+    let t=0,b=h-1,l=0,r=w-1;const rowInk=y=>{for(let x=0;x<w;x+=2)if(ink(x,y))return true;return false},colInk=x=>{for(let y=t;y<=b;y+=2)if(ink(x,y))return true;return false};
+    while(t<b&&!rowInk(t))t++;while(b>t&&!rowInk(b))b--;while(l<r&&!colInk(l))l++;while(r>l&&!colInk(r))r--;return {t,b,l,r}};
+  const P=10,bx=cs.map(box),L=0,W=Math.max(...cs.map(c=>c.width)); // 양옆은 그대로 둬야 가로세로 비율이 덜 길쭉해짐
+  const phCut=c=>{ // 활동사진 쪽: 사진이 없는 아래 줄(5일차·3~4일차 칸)은 잘라 냄
+    const F=(window.JW_SPEC&&JW_SPEC.F)||[],bxOf=k=>(F.find(f=>f.k===k)||{}).box;if(!bxOf('ph4'))return c.height-1;
+    const k=c.width/595.28,ctx=c.getContext('2d'),has=key=>{const q=bxOf(key);if(!q)return false;const x=Math.round(q[0]*k)+8,y=Math.round(q[1]*k)+8,w=Math.round((q[2]-q[0])*k)-16,h=Math.round((q[3]-q[1])*k)-16;
+      const d=ctx.getImageData(x,y,w,h).data;let n=0;for(let i=0;i<d.length;i+=64)if(d[i]<200||d[i+1]<200||d[i+2]<200)n++;return n>30};
+    if(has('ph4'))return c.height-1;if(has('ph2')||has('ph3'))return Math.round(560*k);return Math.round(306*k)};
+  const parts=cs.map((c,i)=>{const t=Math.max(0,bx[i].t-P),b=Math.min(c.height-1,bx[i].b+P,i>0&&i===cs.length-1?phCut(c):1e9);return {c,t,h:b-t+1}});
+  const gap=parts.length>1?6:0,H=parts.reduce((a,p)=>a+p.h,0)+gap*(parts.length-1),o=document.createElement('canvas');o.width=W;o.height=H;
+  const g=o.getContext('2d');g.fillStyle='#bbb';g.fillRect(0,0,W,H);let y=0;parts.forEach(p=>{g.fillStyle='#fff';g.fillRect(0,y,W,p.h);g.drawImage(p.c,L,p.t,W,p.h,0,y,W,p.h);y+=p.h+gap});return o;
 }
 async function saveApproved(id,btn){
   const imgs=[];const old=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';
