@@ -332,6 +332,23 @@ $('#bMail').onclick=()=>{
     else{try{localStorage.removeItem('jw-tnoti')}catch(err){}clearInterval(POLL);mm('브라우저 알림을 껐어요.')}
     mailBtn()};
 };
+
+/* 직접 수정: 페이지를 떠나지 않고 같은 화면 위에 수정 창을 띄움(목록·필터 그대로) */
+function editInline(id){
+  const ov=document.createElement('div');ov.id='teditOv';ov.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;padding:12px';
+  ov.innerHTML=`<iframe src="./?tedit=${encodeURIComponent(id)}&inline=1" title="서류 직접 수정" style="flex:1;border:0;border-radius:12px;background:var(--bg,#111)"></iframe>`;
+  document.body.append(ov);document.documentElement.style.overflow='hidden';
+}
+addEventListener('message',async e=>{
+  if(e.origin!==location.origin||!e.data||!e.data.jwInline)return;
+  const ov=document.getElementById('teditOv');if(ov)ov.remove();document.documentElement.style.overflow='';
+  if(e.data.jwInline!=='saved')return;
+  const m=String(e.data.msg||'');await load();
+  if(e.data.approve){say(m.split('\n')[0]);const nx=items.find(x=>/대기/.test(x.status));cur=null;drawList();
+    $('#detail').innerHTML=`<p class="tnote">${esc(m)}</p><div class="empty">왼쪽 목록에서 다음 학생을 고르세요.${nx?`<br><button class="btn ok" id="bNext">다음: ${esc(nx.num)}번 ${esc(nx.name)} ${esc(nx.doc)}</button>`:''}</div>`;
+    const b=$('#bNext');if(b)b.onclick=()=>open(nx.id)}
+  else{await open(e.data.id);say(m.split('\n')[0])}
+});
 async function load(){
   say('불러오는 중…');
   try{const j=await api({action:'tlist',...cred});items=j.list;CC=j.cc||null;$('#who').textContent=j.who;MAIL=j.mail||'';mailBtn();try{NEIS=JSON.parse(localStorage.getItem(nkey())||'null')}catch(e){NEIS=null}drawList();say(`요청 ${items.length}건`);if(!POLL)startPoll()}
@@ -361,7 +378,7 @@ async function open(id){
       const t=L.map((x,i)=>`${i+1}. ${x.m}`).join('\n');$('#cm').value=($('#cm').value.trim()?$('#cm').value.trim()+'\n':'')+t;$('#cm').focus()};
     await drawPages();runAudit();sizeDetail();
     {const bi=$('#bImg');if(bi)bi.onclick=()=>saveImgs(bi)}
-    $('#bOk2').onclick=()=>review('승인');$('#bDel').onclick=delItem;$('#bPin').onclick=resetPin;$('#bEdit').onclick=()=>location.href='./?tedit='+encodeURIComponent(cur.id);$('#bFix2').onclick=()=>{$('#cm').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#cm').focus({preventScroll:true}),300)};
+    $('#bOk2').onclick=()=>review('승인');$('#bDel').onclick=delItem;$('#bPin').onclick=resetPin;$('#bEdit').onclick=()=>editInline(cur.id);$('#bFix2').onclick=()=>{$('#cm').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#cm').focus({preventScroll:true}),300)};
     $('#bOk').onclick=()=>review('승인');$('#bFix').onclick=()=>review('보완 요청');
   }catch(e){$('#detail').innerHTML=`<p class="empty err">${esc(e.message)}</p>`}
 }
