@@ -536,25 +536,23 @@ function restoreDeleted_(name, doc) {
   const m = '최근 버전들에서 지워진 ' + name + ' ' + doc + '를 찾지 못했어요.\n' + log.join('\n'); Logger.log(m); return m;
 }
 
-/* 시트 버전으로 못 찾을 때: 휴지통의 PDF·서명 파일을 꺼내고 기본 정보로 행을 다시 만듦(입력 내용 데이터는 비어 있음) */
+/* 실수로 삭제한 박채이(3-8-11) 결과보고서 복원 — 휴지통의 PDF·서명 파일을 꺼내고, PDF에서 옮겨 적은 내용으로 행을 다시 만듦 */
 function restoreFromTrash() {
-  const S = { grade: '3', cls: '8', num: '11', name: '박채이', doc: '결과보고서', start: '2026-11-30', end: '2026-12-02', dest: '경기도 시흥시 일대', form: '체험활동', title: '수능 후 첫 체험학습', comp: '김미은' };
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET), v = sh.getDataRange().getValues(), fd = folder_(), files = [];
-  const it = fd.getFiles(); while (it.hasNext()) { const f = it.next(); if (f.isTrashed() && f.getName().indexOf(S.name) >= 0 && f.getName().indexOf(S.doc) >= 0) files.push(f); }
-  const tr = DriveApp.searchFiles("trashed = true and title contains '" + S.name + "'"); while (tr.hasNext()) { const f = tr.next(); if (files.every(g => g.getId() !== f.getId()) && f.getName().indexOf(S.doc) >= 0) files.push(f); }
-  if (!files.length) { const m = '휴지통에서 ' + S.name + ' ' + S.doc + ' 파일을 찾지 못했어요.'; Logger.log(m); return m; }
-  files.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
-  const pdf = files.find(f => f.getMimeType() === 'application/pdf'), asset = files.find(f => f.getMimeType() !== 'application/pdf');
+  const S = { grade: '3', cls: '8', num: '11', name: '박채이', doc: '결과보고서', start: '2026-11-30', end: '2026-12-02', dest: '경기도 시흥시 일대', form: '체험활동', title: '수능 후 첫 체험학습', comp: '김미은',
+    repDate: '2026-12-02', at: '2026-12-04 21:06', count: 2, pdfId: '1ylJlesTIh9wX3DTq_3axEMtg7QW-nSas', assetId: '1OjNZv3yt0RTVUCZWdWO4X2mYz3Jc4zWx',
+    reps: ['부모님과 함께 오이도 해안에 놀러갔었다. 예전에도 부모님말고도 초등학교 체험학습으로 주로 간 터라 그리 신기하지는 않았지만은 오랜만에 느껴보는 바다의 냄새와 공기가 막막했던 내 마음을 뚫는 느낌처럼 참 시원하고 좋았다. 밥 먹고 해안 길을 따라 걷는 사람들도 많고 폭죽놀이를 하는 사람들도 많았다. 오랜만에 바닷가 일대를 놀러와서 기분이 좋았던 것 같다.',
+      '10년 넘게 산 우리집 주위를 산책하듯이 둘러보았다. 익숙했던 가게 자리에 처음보는 가게들이 여러 들어왔다. 나의 어릴 적 생각도 돋고 부모님과 여러 이야기를 하며 동네를 둘러보았다. 처음으로 다문화 거리를 가보았다. 비록 한국어 보다는 외국어가 많이 들려 좀 익숙하지 않았지만, 이런 곳이 있다는 것이 매우매우 신기하였다. 조금은 무서웠다.',
+      '나는 매주 며칠씩 운동을 간다. 배드민턴을 그리 잘하지는 않지만, 운동을 매우 좋아하는 내게는 참 만족스러운 운동이다. 새로운 배드민턴화도 사고 여러 사람들과 경기를 하며 땀범벅이 되었던 하루였다. 원래는 관심이 하나도 없었던 종목이였지만, 하다보니 재미있고 스릴이 있는 종목이라고 생각이 든다. 다른 사람들에게도 추천해주고 싶다.'] };
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET), v = sh.getDataRange().getValues();
   const id = 'rep-' + S.grade + '-' + S.cls + '-' + S.num + '-' + S.start;
   if (v.some(r => String(r[C['ID']]) === id)) { const m = '이미 시트에 ' + id + ' 행이 있어요.'; Logger.log(m); return m; }
   const pinRow = v.find(r => String(r[C['반']]) === S.cls && String(r[C['번호']]) === S.num && String(r[C['이름']]) === S.name && r[C['PIN']]);
-  if (pdf) pdf.setTrashed(false); if (asset) asset.setTrashed(false);
-  const data = { type: 'day', grade: S.grade, cls: S.cls, num: S.num, name: S.name, start: S.start, end: S.end, dest: S.dest, form: S.form, title: S.title, comp: S.comp, gName: S.comp, plans: [], reps: [] };
+  const pdf = DriveApp.getFileById(S.pdfId); pdf.setTrashed(false); let asset = null; try { asset = DriveApp.getFileById(S.assetId); asset.setTrashed(false); } catch (e) { }
+  const data = { type: 'day', grade: S.grade, cls: S.cls, num: S.num, name: S.name, start: S.start, end: S.end, dest: S.dest, form: S.form, title: S.title, comp: S.comp, gName: S.comp, repDate: S.repDate, plans: [], reps: S.reps, _ph: [true, true, true, false, false], _sig: { repP: true, repS: true } };
   const row = HEAD.map(() => '');
   Object.assign(row, { [C['ID']]: id, [C['구분']]: S.doc, [C['학년']]: S.grade, [C['반']]: S.cls, [C['번호']]: S.num, [C['이름']]: S.name, [C['기간']]: "'" + S.start + ' ~ ' + S.end, [C['목적지']]: S.dest,
-    [C['상태']]: '검토 대기', [C['요청시각']]: now_(), [C['요청횟수']]: 1, [C['PIN']]: pinRow ? "'" + pinRow[C['PIN']] : '', [C['PDF파일ID']]: pdf ? "'" + pdf.getId() : '', [C['데이터']]: "'" + JSON.stringify(data), [C['자산ID']]: asset ? "'" + asset.getId() : '',
-    [C['수정내역']]: "'[" + String(now_()).replace(/^'/, '') + " 담임 복원] 실수로 삭제된 서류를 휴지통에서 되살림(입력 내용은 서류 PDF에만 남아 있음)" });
+    [C['상태']]: '검토 대기', [C['요청시각']]: "'" + S.at, [C['요청횟수']]: S.count, [C['PIN']]: pinRow ? "'" + pinRow[C['PIN']] : '', [C['PDF파일ID']]: "'" + pdf.getId(), [C['데이터']]: "'" + JSON.stringify(data), [C['자산ID']]: asset ? "'" + asset.getId() : '' });
   sh.appendRow(row);
-  const m = '복원 완료: ' + S.cls + '반 ' + S.num + '번 ' + S.name + ' ' + S.doc + ' · PDF ' + (pdf ? pdf.getName() : '없음') + ' · 서명파일 ' + (asset ? '있음' : '없음') + ' · PIN ' + (pinRow ? '연결' : '없음');
+  const m = '복원 완료: ' + S.cls + '반 ' + S.num + '번 ' + S.name + ' ' + S.doc + ' (검토 대기) · PDF ' + pdf.getName() + ' · 서명파일 ' + (asset ? '있음' : '없음') + ' · PIN ' + (pinRow ? '연결' : '없음');
   Logger.log(m); return m;
 }
