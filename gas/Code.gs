@@ -343,7 +343,7 @@ function pushClassCalendar_(r) {
   const start = half ? d.hdate : d.start, end = half ? d.hdate : (d.end || d.start);
   if (!start) return { ok: false, msg: '기간 정보가 없어 쉬운출결에 보내지 못했습니다' };
   let pdf = '';
-  try { const bytes = DriveApp.getFileById(r[C['PDF파일ID']]).getBlob().getBytes(); if (bytes.length <= 3 * 1024 * 1024) pdf = Utilities.base64Encode(bytes); } catch (e) { }
+  // 쉬운출결에는 학번·이름·날짜 정보만 보냄(사진/PDF는 전송하지 않음 — 저장 용량·503 방지)
   const purpose = String(d.title || d.purpose || '').trim(), form = String(d.form || '').trim();
   const payload = { intakeId: String(r[C['ID']]), doc: doc, username: g + c, studentId: g + c + n, studentName: String(r[C['이름']]),
     startDate: start, endDate: end, attendanceDates: half ? [start] : schoolDays_(start, end), location: String(d.dest || ''),
