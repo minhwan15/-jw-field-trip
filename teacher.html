@@ -41,6 +41,18 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .tools a{display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--gt);background:var(--card);color:var(--gt);font-weight:700;border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px;box-sizing:border-box}
 .tools button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer;min-height:36px}
 .tools button.on{background:var(--g2);border-color:var(--g)}
+/* 빠른 검토(개요식 목록) */
+#app.quick{grid-template-columns:minmax(0,1fr)!important}#app.quick #detail-wrap{display:none}#app.quick #list{display:block;max-height:none}
+.qbar{position:sticky;top:0;z-index:4;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+.qbar .sp{flex:1}.qrow{display:grid;grid-template-columns:28px minmax(0,1fr) 190px;gap:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;margin-bottom:8px;align-items:start}
+.qrow.qerr{border-color:#e05252}.qbar label{display:flex;gap:5px;align-items:center;white-space:nowrap}.qbar label input{width:16px!important;height:16px!important;min-height:0!important;margin:0}.tbar #bQuick.on{background:#2f7d55!important;border-color:#2f7d55!important;color:#fff!important}.qrow.done{opacity:.45}.qrow input[type=checkbox]{width:18px;height:18px;margin-top:3px}
+.qh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.qh b{font-size:16px}.qh .m{color:var(--mute);font-size:13px}
+.qi{font-size:13px;margin-top:4px;line-height:1.55}.qi span{margin-right:10px}.qi .k{color:var(--mute)}
+.qp{margin:4px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.5}.qp li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qp i{font-style:normal;color:var(--mute);display:inline-block;min-width:74px}
+.qa{display:flex;flex-direction:column;gap:6px}.qa .btn{padding:6px 8px!important;font-size:13px!important}
+.qc{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.qc span{font-size:12px;border-radius:6px;padding:1px 7px}.qc .e{background:#fde2e2;color:#a61b1b}.qc .w{background:#fff1d6;color:#8a5a00}.qc .o{background:#dff3e6;color:#1e6b3a}
+.qfix{display:none;grid-column:2/4}.qrow.fixing .qfix{display:flex;gap:6px}.qfix textarea{flex:1;min-height:52px;font:inherit;font-size:13px;padding:6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}
+@media(max-width:700px){.qrow{grid-template-columns:24px minmax(0,1fr)}.qa{grid-column:2;flex-direction:row;flex-wrap:wrap}}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;align-content:start;max-height:calc(100vh - 230px);overflow:auto}
 #list>.dayh,#list>#bRoster,#list>.empty{grid-column:1/-1}
 .it{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink);width:100%}
@@ -138,7 +150,7 @@ button.rbc{cursor:pointer}.rbc.ok{border-color:#2f7d55;color:#6ee7a8}.rbc.mid{bo
   <section id="app" hidden>
     <div>
       <div class="tools seg" id="docSeg"></div>
-      <div class="tools tbar"><span id="filters" class="tools" style="margin:0"></span><button id="bRefresh">새로고침</button><button id="bLogout">로그아웃</button><button id="bMail" title="검토 요청이 오면 이메일(폰 Gmail 앱)·브라우저 알림">🔔 알림</button><button id="bNeis" title="나이스에서 내려받은 교외체험학습현황 목록 엑셀을 올리면 나이스 처리 상태(완결·상신중·미상신)를 함께 보여 줘요">📥 나이스(교외체험학습현황 목록) 엑셀 업로드</button><input type="file" id="fNeis" accept=".xlsx,.xls" hidden><a id="bCC" href="https://class-calendar-beryl.vercel.app" target="_blank" rel="noopener">📅 쉬운출결 열기</a></div><div style="width:100%;font-size:12px;color:var(--mute);margin:6px 0 8px">나이스에서 내려받은 ‘교외체험학습현황 목록’ 엑셀을 업로드해 실제 나이스 제출 현황을 확인합니다.<br>나이스에서 조회·저장할 때는 기간을 3월부터 다음 해 1월까지 전체로 설정하는 것을 권장합니다.</div>
+      <div class="tools tbar"><span id="filters" class="tools" style="margin:0"></span><button id="bQuick" title="검토 대기 서류를 학생별 개요로 한 화면에 보고 바로 검토완료·보완 요청">⚡ 빠른 검토</button><button id="bRefresh">새로고침</button><button id="bLogout">로그아웃</button><button id="bMail" title="검토 요청이 오면 이메일(폰 Gmail 앱)·브라우저 알림">🔔 알림</button><button id="bNeis" title="나이스에서 내려받은 교외체험학습현황 목록 엑셀을 올리면 나이스 처리 상태(완결·상신중·미상신)를 함께 보여 줘요">📥 나이스(교외체험학습현황 목록) 엑셀 업로드</button><input type="file" id="fNeis" accept=".xlsx,.xls" hidden><a id="bCC" href="https://class-calendar-beryl.vercel.app" target="_blank" rel="noopener">📅 쉬운출결 열기</a></div><div style="width:100%;font-size:12px;color:var(--mute);margin:6px 0 8px">나이스에서 내려받은 ‘교외체험학습현황 목록’ 엑셀을 업로드해 실제 나이스 제출 현황을 확인합니다.<br>나이스에서 조회·저장할 때는 기간을 3월부터 다음 해 1월까지 전체로 설정하는 것을 권장합니다.</div>
       <div id="msg"></div>
       <div id="list"></div>
     </div>
@@ -151,7 +163,7 @@ button.rbc{cursor:pointer}.rbc.ok{border-color:#2f7d55;color:#6ee7a8}.rbc.mid{bo
 <script>
 {
 const API=(window.JW_API||'').trim();
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cred=null,items=[],cur=null,filter='대기',pdfUrl='',curData={},pdfBytes=null,lastAudit=null,pageEls=[];
 const say=(m,bad)=>{$('#msg').textContent=m;$('#msg').classList.toggle('err',!!bad)};
@@ -278,8 +290,61 @@ function repBoard(){
 function repBoardBind(){const d=document.querySelector('.rboard');if(!d)return;d.ontoggle=()=>{RBOPEN=d.open};
   const b=$('#bMiss');if(b)b.onclick=e=>{e.stopPropagation();const M=repRows().filter(x=>/미제출|지남|작성중/.test(x.st)).sort((p,q)=>(+p.a.num||0)-(+q.a.num||0));
     copyText(`📘 결과보고서 미제출 명단 (${M.length}명)\n`+M.map(x=>`${x.a.num}번 ${x.a.name} · ${spd(x.a.period)} · 기한 ${mdS(x.due)}${x.st==='지남'?' (기한 지남)':x.st==='작성중'?' (작성 중)':''}`).join('\n'),b)}}
+/* ── 빠른 검토: 검토 대기 서류를 학생별 개요로 한 화면에, 체크해서 일괄 검토완료 ── */
+let QUICK=false;const QD={}; // id → {d, a(audit), err}
+async function qLoad(L,onDone){const todo=L.filter(x=>!QD[x.id]||QD[x.id].at!==x.at);let k=0;
+  const work=async()=>{while(todo.length){const x=todo.shift();try{const j=await api({action:'tget',...cred,id:x.id,nopdf:1});QD[x.id]={d:j.data||{},at:x.at}}catch(e){QD[x.id]={d:null,at:x.at,err:e.message}}k++;say(`빠른 검토 불러오는 중 ${k}/${k+todo.length}`)}};
+  await Promise.all([work(),work(),work(),work()]);say('');onDone()}
+function qHist(x,d){if(x.doc!=='신청서')return '';const cs=pr(x)[0],L=items.filter(y=>y.doc==='신청서'&&y.id!==x.id&&String(y.num)===String(x.num)&&y.name===x.name&&y.status!=='작성 중'&&pr(y)[0]<cs);
+  const sumB=L.reduce((a,y)=>a+itemDays(y),0),cur=parseFloat(d.days)||itemDays(x),calc=Math.round((sumB+cur)*10)/10,stu=parseFloat(d.cum);
+  return `<span><i class="k">누적</i> 앱 이전 ${sumB}일 + 이번 ${cur}일 = <b>${calc}일</b> · 학생 기재 <b style="${!isNaN(stu)&&stu<calc?'color:#e05252':''}">${isNaN(stu)?'빈칸':stu+'일'}</b>${!isNaN(stu)&&stu<calc?' ⚠':''}</span>`}
+function qRow(x){const q=QD[x.id];
+  if(!q)return `<div class="qrow" data-q="${esc(x.id)}"><input type="checkbox" disabled><div><div class="qh"><b>${esc(x.num)}번 ${esc(x.name)}</b><span class="m">${esc(x.doc)} · ${esc(spd(x.period))}</span></div><div class="qi">불러오는 중…</div></div><div></div></div>`;
+  if(!q.d)return `<div class="qrow qerr" data-q="${esc(x.id)}"><input type="checkbox" disabled><div><div class="qh"><b>${esc(x.num)}번 ${esc(x.name)}</b></div><div class="qi">불러오지 못했어요: ${esc(q.err||'')}</div></div><div class="qa"><button class="btn" data-qopen="${esc(x.id)}">서류 보기</button></div></div>`;
+  const d=q.d,app=x.doc!=='결과보고서',A=audit(d,x),ne=A.R.filter(r=>r.lv==='e').length,sg=d._sig||{},ph=d._ph||[];
+  const sigOk=app?(sg.appP&&sg.appS):(sg.repP&&sg.repS),nph=ph.filter(Boolean).length;
+  const chips=[...A.R.filter(r=>r.lv!=='i').map(r=>`<span class="${r.lv}">${r.lv==='e'?'오류':'확인'} · ${esc(r.m)}</span>`),
+    d._sig&&!sigOk?`<span class="e">서명 없음</span>`:'',!app&&d._ph&&nph<Math.min(5,A.rows.length)?`<span class="e">사진 ${nph}/${Math.min(5,A.rows.length)}</span>`:'',
+    A.R.some(r=>r.lv==='i')?`<span class="w">오타 의심 ${A.R.filter(r=>r.lv==='i').length}건</span>`:''].filter(Boolean);
+  const days=A.rows.slice(0,5).map((t,i)=>`<li><i>${i+1}일차 ${md(t)}</i>${esc(String((app?(d.plans||[]):(d.reps||[]))[i]||'').trim()||'(빈칸)')}</li>`).join('');
+  return `<div class="qrow${ne?' qerr':''}" data-q="${esc(x.id)}" data-ne="${ne}"><input type="checkbox" class="qck" value="${esc(x.id)}">
+  <div><div class="qh"><b>${esc(x.num)}번 ${esc(x.name)}</b><span class="m">${app?'📝 신청서':'📘 결과보고서'} · ${esc(spd(x.period))} · ${A.rows.length}일 · ${esc(SL(x.status))}${x.count>1?` (${esc(x.count)}번째)`:''}</span>${NEIS?neisBadge(x):''}</div>
+   <div class="qi"><span><i class="k">형태</i> ${esc(d.form||'(빈칸)')}</span><span><i class="k">목적지</i> ${esc(d.dest||'(빈칸)')}</span>${app?`<span><i class="k">숙박</i> ${esc(d.lodge||'없음')}</span><span><i class="k">보호자</i> ${esc(d.gName||'')}(${esc(d.gRel||'')})</span><span><i class="k">인솔자</i> ${esc(d.lName||'')}(${esc(d.lRel||'')})</span>`:`<span><i class="k">제목</i> ${esc(d.title||d.purpose||'')}</span><span><i class="k">사진</i> ${nph}장</span>`}${qHist(x,d)}</div>
+   <ul class="qp">${days}</ul>
+   <div class="qc">${chips.length?chips.join(''):'<span class="o">자동 점검 이상 없음</span>'}</div></div>
+  <div class="qa"><button class="btn ok" data-qok="${esc(x.id)}">✔ 검토완료</button><button class="btn" data-qfix="${esc(x.id)}">보완 요청</button><button class="btn" data-qopen="${esc(x.id)}">서류 보기</button></div>
+  <div class="qfix"><textarea placeholder="보완할 내용 (학생에게 보여요)">${esc(A.R.filter(r=>r.lv==='e').map(r=>r.m).join('\n'))}</textarea><button class="btn" data-qsend="${esc(x.id)}">보내기</button></div></div>`}
+function drawQuick(){
+  const L=items.filter(docOk).filter(x=>/대기/.test(x.status)).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  if(!L.length){$('#list').innerHTML=`<div class="qbar"><b>⚡ 빠른 검토</b><span class="sp"></span><button class="btn" id="qClose">자세히 보기로</button></div><p class="empty">검토 대기 서류가 없어요.</p>`;$('#qClose').onclick=()=>setQuick(false);return}
+  $('#list').innerHTML=`<div class="qbar"><b>⚡ 빠른 검토</b><span class="m" style="color:var(--mute);font-size:13px">검토 대기 ${L.length}건 · 오래된 요청부터</span><span class="sp"></span>
+   <label style="font-size:13px"><input type="checkbox" id="qAll"> 오류 없는 것 모두 선택</label><button class="btn ok" id="qBulk" disabled>선택 0건 검토완료</button><button class="btn" id="qClose">자세히 보기로</button></div>`+L.map(qRow).join('');
+  const upd=()=>{const n=$$('.qck:checked').length;$('#qBulk').disabled=!n;$('#qBulk').textContent=`선택 ${n}건 검토완료`};
+  $('#list').onchange=e=>{if(e.target.id==='qAll'){$$('.qrow').forEach(r=>{const c=r.querySelector('.qck');if(c&&!c.disabled)c.checked=e.target.checked&&r.dataset.ne==='0'})}upd()};
+  $('#qClose').onclick=()=>setQuick(false);
+  $('#qBulk').onclick=async()=>{const ids=$$('.qck:checked').map(c=>c.value);if(!ids.length||!confirm(`${ids.length}건을 검토완료 처리할까요? (쉬운출결에도 전송돼요)`))return;
+    const b=$('#qBulk');b.disabled=true;let ok=0;const fail=[];
+    for(const [i,id] of ids.entries()){b.textContent=`처리 중 ${i+1}/${ids.length}`;try{await api({action:'treview',...cred,id,status:'승인',comment:''});ok++;const r=document.querySelector(`.qrow[data-q="${CSS.escape(id)}"]`);if(r){r.classList.add('done');r.querySelector('.qck').checked=false}}catch(e){const x=items.find(y=>y.id===id);fail.push(`${x?x.num+'번 '+x.name:id}(${e.message})`)}}
+    say(`✅ ${ok}건 검토완료했어요.${fail.length?' 실패: '+fail.join(', '):''}`,!!fail.length);await load()};
+  $('#list').onclick=async e=>{const t=e.target,id=t.dataset.qok||t.dataset.qfix||t.dataset.qopen||t.dataset.qsend;if(!id)return;e.stopPropagation();
+    const row=t.closest('.qrow'),x=items.find(y=>y.id===id);
+    if(t.dataset.qopen){setQuick(false);open(id);return}
+    if(t.dataset.qfix){row.classList.toggle('fixing');row.querySelector('textarea').focus();return}
+    const st=t.dataset.qok?'승인':'보완 요청',cm=t.dataset.qsend?row.querySelector('textarea').value.trim():'';
+    if(st==='보완 요청'&&!cm){say('보완할 내용을 적어 주세요.',true);return}
+    t.disabled=true;try{const rv=await api({action:'treview',...cred,id,status:st,comment:cm});row.classList.add('done');row.classList.remove('fixing');const c=row.querySelector('.qck');if(c)c.checked=false;
+      say(`${x?x.name:''} 학생: ${SL(st)} 처리했어요${syncMsg(rv.sync)}`,rv.sync&&!rv.sync.ok&&!rv.sync.off);x&&(x.status=st);drawFilters()}catch(err){say(err.message,true);t.disabled=false}};
+  qLoad(L,()=>{if(QUICK)drawQuickRows(L)});
+}
+function drawQuickRows(L){L.forEach(x=>{const r=document.querySelector(`.qrow[data-q="${CSS.escape(x.id)}"]`);if(r&&!r.classList.contains('done')){const t=document.createElement('div');t.innerHTML=qRow(x);r.replaceWith(t.firstElementChild)}})}
+function setQuick(on){QUICK=on;const qb=$('#bQuick');if(qb)qb.classList.toggle('on',on);$('#app').classList.toggle('quick',on);try{localStorage.setItem('jw-tquick',on?'1':'')}catch(e){}drawList()}
+try{QUICK=localStorage.getItem('jw-tquick')==='1'}catch(e){}
+
 function drawList(){
   drawFilters();
+  $('#app').classList.toggle('quick',QUICK&&filter==='대기');
+  if(QUICK&&filter==='대기'){drawQuick();return}
+  $('#list').onchange=null;$('#list').onclick=null;
   const f=FIL.find(x=>x[0]===filter)[2];let L=items.filter(docOk).filter(f);
   const sp=v=>String(v||'').replace(/(\d{4})-(\d{2})-(\d{2})/g,(m,y,mo,da)=>`${+mo}/${+da}`).replace(/\s*~\s*/,'~');
   const card=x=>`<button class="it ${cur&&cur.id===x.id?'on':''}" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.num)}번 ${esc(x.name)} <span class="dt ${x.doc==='결과보고서'?'rep':'app'}">${x.doc==='결과보고서'?'📘 보고서':'📝 신청서'}</span></b>${badge(x.status)}</div>
@@ -607,7 +672,7 @@ function doneView(nm,st){ // 처리 후 목록으로 돌아가기
 }
 $('#filters').addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){filter=f.dataset.f;drawList()}});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)open(b.dataset.id)});
-$('#bRefresh').onclick=load;$('#docSeg').onclick=e=>{const b=e.target.closest('[data-doc]');if(!b)return;DOC=b.dataset.doc;try{localStorage.setItem('jw-tdoc',DOC)}catch(err){}drawList()};$('#bNeis').onclick=()=>$('#fNeis').click();
+$('#bRefresh').onclick=load;$('#bQuick').onclick=()=>{if(!QUICK){filter='대기'}setQuick(!QUICK)};$('#bQuick').classList.toggle('on',QUICK);$('#docSeg').onclick=e=>{const b=e.target.closest('[data-doc]');if(!b)return;DOC=b.dataset.doc;try{localStorage.setItem('jw-tdoc',DOC)}catch(err){}drawList()};$('#bNeis').onclick=()=>$('#fNeis').click();
 $('#fNeis').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{say('나이스 엑셀 읽는 중…');const rows=(await readNeis(f)).filter(r=>(!r.grade||r.grade===String(cred.grade))&&(!r.cls||r.cls===String(cred.cls)));
     const d=new Date();NEIS={at:`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,file:f.name,rows};
