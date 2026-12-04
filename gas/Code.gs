@@ -310,7 +310,7 @@ function tedit_(b) { // 담임이 학생 서류 내용을 직접 고쳐 저장(�
 /* ── 담임 기록함(class-calendar) 연동: 승인 시 해당 반 기록함에 체험학습 기록 등록 ── */
 const HOLIDAYS = ['2026-12-25', '2027-01-01'];
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('체험학습').addItem('기록함 연동 설정', 'setupClassCalendar').addItem('기록함 연동 끄기', 'disableClassCalendar').addToUi();
+  SpreadsheetApp.getUi().createMenu('체험학습').addItem('기록함 연동 설정', 'setupClassCalendar').addItem('기록함 연동 끄기', 'disableClassCalendar').addSeparator().addItem('쉬운출결 전송 실패분 다시 보내기', 'resendFailedSync').addToUi();
 }
 function setupClassCalendar() {
   const ui = SpreadsheetApp.getUi(), p = PropertiesService.getScriptProperties();
@@ -403,3 +403,26 @@ function notify_(s, doc, status, period, origin) {
   } catch (e) { }
 }
 function authMail() { MailApp.getRemainingDailyQuota(); } // 처음 한 번 실행해 메일 권한 허용
+
+
+/* 쉬운출결 전송 실패(✖)·미전송 검토완료 건을 다시 보냄 — 메뉴 [체험학습] → [쉬운출결 전송 실패분 다시 보내기] 또는 편집기에서 실행.
+   같은 학생·같은 날짜 기록은 쉬운출결에서 덮어쓰므로 여러 번 실행해도 중복되지 않음. 5분 넘으면 멈추고 다시 실행하면 이어서 보냄. */
+function resendFailedSync() {
+  const t0 = Date.now(), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let ok = 0, fail = 0, left = 0; const failed = [];
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(SHEET), v = sh.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) {
+      const r = v[i], st = String(r[C['기록함']] || '');
+      if (r[C['상태']] !== '승인' || /^✔/.test(st)) continue;
+      if (Date.now() - t0 > 300000) { left++; continue; }
+      const sync = pushClassCalendar_(r);
+      if (sync.off) throw new Error('쉬운출결(기록함) 연동이 꺼져 있습니다. [기록함 연동 설정]을 먼저 하세요.');
+      sh.getRange(i + 1, C['기록함'] + 1).setValue("'" + (sync.ok ? '✔ ' : '✖ ') + sync.msg + ' (' + String(now_()).replace(/^'/, '') + ')');
+      if (sync.ok) ok++; else { fail++; failed.push(r[C['학년']] + '-' + r[C['반']] + ' ' + r[C['번호']] + '번 ' + r[C['이름']] + ' ' + r[C['구분']] + ': ' + sync.msg); }
+    }
+  } finally { lock.releaseLock(); }
+  const msg = '다시 보냄: 성공 ' + ok + '건, 실패 ' + fail + '건' + (left ? ', 시간 초과로 남은 ' + left + '건(한 번 더 실행하세요)' : '') + (failed.length ? '\n\n' + failed.slice(0, 20).join('\n') : '');
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+  return msg;
+}
