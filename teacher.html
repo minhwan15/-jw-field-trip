@@ -288,7 +288,8 @@ function drawList(){
   if(!L.length){$('#list').innerHTML=neisSummary()+RB+'<p class="empty">해당하는 요청이 없어요.</p>';repBoardBind();return}
   if(filter==='전체'){const P=x=>/대기/.test(x.status)?0:x.status==='보완 요청'?1:2;L=[...L].sort((a,b)=>P(a)-P(b)||String(b.at).localeCompare(String(a.at)))}
   const fx=DOC==='결과보고서'&&items.some(x=>x.doc==='결과보고서'&&/대기/.test(x.status))?'<div class="nsum" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>검토 전 결과보고서의 작성일이 체험 끝난 날보다 앞이면 한 번에 고칠 수 있어요.</span><button class="cpy" id="bFixDate">📅 작성일 확인</button></div>':'';
-  if(filter!=='승인'){$('#list').innerHTML=neisSummary()+RB+fx+L.map(card).join('');repBoardBind();const fb=$('#bFixDate');if(fb)fb.onclick=()=>fixDates(fb);return}
+  const cx=items.some(x=>x.status!=='작성 중'&&startOfP(x)>='2026-12-14'&&startOfP(x)<='2026-12-17')?'<div class="nsum" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>3텀을 12/14~12/17로 줄이면서 5일차 내용이 남은 서류를 한 번에 지울 수 있어요.</span><button class="cpy" id="bCleanX">🧹 3텀 남은 5일차 정리</button></div>':'';
+  if(filter!=='승인'){$('#list').innerHTML=neisSummary()+RB+fx+cx+L.map(card).join('');repBoardBind();{const cb=$('#bCleanX');if(cb)cb.onclick=()=>cleanExtra(cb)}const fb=$('#bFixDate');if(fb)fb.onclick=()=>fixDates(fb);return}
   const isNone=x=>{const n=neisOf(x);return n&&n.st==='없음'};
   const G=groupByTerm(NEIS&&NONLY?L.filter(isNone):L);
   $('#list').innerHTML=neisSummary()+RB+`<button class="btn ok" id="bRoster" style="width:100%;margin-bottom:8px">📋 검토완료 명단 보기 (학생 공지용)</button>`+G.map(([k,a],gi)=>`<div class="dayh"><span>${esc(k)} · ${a.length}건</span><span style="display:flex;gap:6px">${NEIS?`<button class="cpy${NONLY?' on':''}" data-nonly>${NONLY?'✔ 나이스 없음만 보는 중 · 전체 보기':`나이스 없음만 보기 (${a.filter(isNone).length})`}</button>`:''}<button class="cpy" data-cpy="${gi}">📋 명단 복사</button></span></div>${a.map(card).join('')}`).join('');
@@ -535,6 +536,28 @@ async function fixDates(btn){ // 검토 전 결과보고서: 작성일이 체험
     if(r.ok)ok++;else fail.push(`${x.num}번 ${x.name}(${r.msg||'실패'})`)}
   btn.disabled=false;btn.textContent='📅 작성일 확인';await load();
   say(`📅 작성일 ${ok}건을 고쳐 저장했어요.${fail.length?' 실패: '+fail.join(', '):''}`);
+}
+async function cleanExtra(btn){ // 3텀을 5일→4일(12/14~12/17)로 줄인 뒤 남은 5일차 계획·결과·사진 일괄 삭제
+  const L=items.filter(x=>x.status!=='작성 중'&&startOfP(x)>='2026-12-14'&&startOfP(x)<='2026-12-17');if(!L.length){say('3텀(12/14~12/17) 서류가 없어요.');return}
+  const H=new Set(window.JW_HOLI||[]),nDays=(a,b)=>{let n=0;const t=new Date(a+'T00:00'),e=new Date((b||a)+'T00:00');while(t<=e){const k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;if(t.getDay()%6&&!H.has(k))n++;t.setDate(t.getDate()+1)}return n};
+  btn.disabled=true;const need=[];
+  for(const [i,x] of L.entries()){btn.textContent=`확인 중 ${i+1}/${L.length}`;
+    try{const j=await api({action:'tget',...cred,id:x.id,nopdf:1}),dd=j.data||{},n=dd.type==='half'?1:nDays(dd.start,dd.end),ph=dd._ph||[];
+      const ex=[];for(let k=n;k<5;k++){if(String((dd.plans||[])[k]||'').trim()||String((dd.reps||[])[k]||'').trim()||ph[k])ex.push(k+1)}
+      if(ex.length)need.push([x,ex])}catch(err){}}
+  btn.disabled=false;btn.textContent='🧹 3텀 남은 5일차 정리';
+  if(!need.length){say(`3텀 서류 ${L.length}건 모두 날짜 없는 일차 내용이 없어요.`);return}
+  if(!confirm(`날짜가 없는 일차에 내용이 남은 서류 ${need.length}건입니다. 그 일차의 내용(계획·결과·사진)만 지우고 다시 저장할까요? 검토 상태는 그대로예요.\n\n${need.map(([x,e])=>`${x.num}번 ${x.name} ${x.doc} (${e.join('·')}일차)`).join('\n')}\n\n학생 보관함에 '담임 수정' 내역이 남아요.`))return;
+  btn.disabled=true;let ok=0;const fail=[];
+  for(const [i,[x]] of need.entries()){btn.textContent=`정리 중 ${i+1}/${need.length}`;
+    const r=await new Promise(res=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-3000px;top:0;width:1300px;height:900px;border:0';f.src='./?tedit='+encodeURIComponent(x.id)+'&auto=1&fix=extra';
+      const t=setTimeout(()=>done({ok:false,msg:'시간 초과'}),120000);
+      function onm(ev){if(ev.data&&ev.data.jwAuto===x.id)done(ev.data)}
+      function done(v){clearTimeout(t);removeEventListener('message',onm);f.remove();res(v)}
+      addEventListener('message',onm);document.body.append(f)});
+    if(r.ok)ok++;else fail.push(`${x.num}번 ${x.name}(${r.msg||'실패'})`)}
+  btn.disabled=false;btn.textContent='🧹 3텀 남은 5일차 정리';await load();
+  say(`🧹 ${ok}건 정리해 저장했어요.${fail.length?' 실패: '+fail.join(', '):''}`);
 }
 async function drawPages(){
   setTimeout(prepImgs,300);

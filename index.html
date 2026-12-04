@@ -660,6 +660,7 @@ function check(){
     if(t&&!d.c3)B('반일 단위: 4시간 미만 확인에 체크하세요',K('c3'));
     if(!d.purpose)B('목적을 입력하세요',K('purpose'));
     days.forEach((x,i)=>{if(i<nRows()&&!(d.plans[i]||'').trim())B(`${lbl(i)} 학습계획이 비어 있어요`,`[data-plan="${i}"]`)});
+    for(let i=days.length;i<nRows();i++)if((d.plans[i]||'').trim())E(`${i+1}일차는 날짜가 없는데 학습계획이 남아 있어요. 지워 주세요(기간을 줄였다면 마지막 날 내용 확인)`,`[data-plan="${i}"]`);
     days.forEach((x,i)=>{const v=normP(d.plans[i]);if(i<nRows()&&v&&days.some((y,j)=>j<i&&normP(d.plans[j])===v))E(`${lbl(i)} 학습계획이 다른 날과 같아요`,`[data-plan="${i}"]`)});
     if(days.length>nRows())W(`수업일이 ${days.length}일이라 양식의 5칸을 넘어요. 담임 선생님과 상의하세요`,'#plans');
     if(cal.length>=5&&!d.safe)B('5일 이상 연속: 학생안전 동의에 체크하세요',K('safe'));
@@ -670,6 +671,7 @@ function check(){
     if(!sig.appS)B('학생 서명을 해 주세요','[data-sig=appS] canvas');
   }else{
     if(!(d.title||d.purpose))B('제목을 입력하세요',K('title'));
+    for(let i=days.length;i<nRows();i++){if((d.reps[i]||'').trim())E(`${i+1}일차는 날짜가 없는데 결과 내용이 남아 있어요. 지워 주세요`,`[data-rep="${i}"]`);if(photos[i])E(`${i+1}일차는 날짜가 없는데 활동사진이 남아 있어요. 사진을 빼 주세요`,`[data-ph="${i}"]`)}
     days.forEach((x,i)=>{if(i>=nRows())return;const v=(d.reps[i]||'').trim();
       if(!v)B(`${lbl(i)} 결과 내용이 비어 있어요`,`[data-rep="${i}"]`);
       else if(repLines[i]<=4&&repPct(i)<90)E(`${lbl(i)} 분량이 부족해요(서식 4줄 칸의 ${repPct(i)}%). 90% 이상 채워야 보낼 수 있어요`,`[data-rep="${i}"]`);
@@ -1084,6 +1086,11 @@ async function teacherEdit(){
     $('#bReq').textContent='✔ 저장 및 검토완료';$('#bReq').onclick=()=>run('req',()=>doTEdit(true));
     const so=document.createElement('button');so.type='button';so.className='btn';so.id='bSaveOnly';so.textContent='저장만 (검토완료는 나중에)';so.onclick=()=>run('req',()=>doTEdit(false));$('#actRow').append(so);
     fill();lockId(true);modeUI();buildDays();drawTerms();setTab(tab);render();
+    if(AUTO&&/[?&]fix=extra/.test(location.search)){ // 날짜가 없는 일차(예: 5일→4일로 바꾼 뒤 남은 5일차)의 계획·결과·사진만 지워 저장(상태는 그대로)
+      const n=rows().length;let ch=false;for(let i=n;i<5;i++){if((d.plans[i]||'').trim()){d.plans[i]='';ch=true}if((d.reps[i]||'').trim()){d.reps[i]='';ch=true}if(photos[i]){photos[i]='';ch=true}}
+      if(!ch){parent.postMessage({jwAuto:TEDIT.id,ok:true,skip:true},'*');return}
+      buildDays();render();setTimeout(()=>doTEdit(false),800);return;
+    }
     if(AUTO){ // 작성일만 끝나는 날 이후로 맞춰 저장(상태는 그대로)
       if(tab!=='rep'||(TEDIT.orig.repDate||'')===(d.repDate||'')){parent.postMessage({jwAuto:TEDIT.id,ok:true,skip:true},'*');return}
       setTimeout(()=>doTEdit(false),800);return;
@@ -1105,7 +1112,7 @@ function teditChanges(){
 async function keepOld(cs){ // 원래 PDF의 서명·사진 영역을 새 페이지에 그대로 복사
   await loadPdfJs();
   const doc=await pdfjsLib.getDocument({data:Uint8Array.from(atob(TEDIT.oldPdf),c=>c.charCodeAt(0))}).promise;
-  const S=PK*4/3,rects=tab==='app'?[[0,['appP','appS'].map(k=>sigRect(k))]]:[[0,['repP','repS'].map(k=>sigRect(k))],[1,[0,1,2,3,4].map(i=>{const b=FM['ph'+i]&&FM['ph'+i].box;return b?[b[0],b[1],b[2]-b[0],b[3]-b[1]]:null})]];
+  const S=PK*4/3,rects=tab==='app'?[[0,['appP','appS'].map(k=>sigRect(k))]]:[[0,['repP','repS'].map(k=>sigRect(k))],[1,[0,1,2,3,4].map(i=>{const b=FM['ph'+i]&&FM['ph'+i].box;return b&&photos[i]?[b[0],b[1],b[2]-b[0],b[3]-b[1]]:null})]];
   for(const [pi,rs] of rects){
     if(pi>=doc.numPages||!cs[pi])continue;
     const pg=await doc.getPage(pi+1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:cs[pi].width/v0.width});
