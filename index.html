@@ -361,7 +361,6 @@ const photos=[];
 let tab='app';
 try{Object.assign(d,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const AUTO=/[?&]auto=1/.test(location.search); // 담임 화면의 일괄 보정용(숨은 창)
-const INLINE=/[?&]inline=1/.test(location.search)&&window.parent!==window; // 담임 화면 안에 겹쳐 뜬 수정 창
 const TEDIT=(()=>{try{const id=new URLSearchParams(location.search).get('tedit'),c=JSON.parse(localStorage.getItem('jw-t')||sessionStorage.getItem('jw-t')||'null');return id&&c?{id,cred:c}:null}catch(e){return null}})();
 const save=()=>{if(TEDIT)return;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
 
@@ -1079,7 +1078,7 @@ async function teacherEdit(){
     photos.length=0;(j.assets.photos||[]).forEach((p,i)=>photos[i]=p||'');TEDIT.ph=[0,1,2,3,4].map(i=>photos[i]||'');
     const it=j.item;tab=TEDIT.id.startsWith('rep-')?'rep':'app';
     $('#whoName').innerHTML=`✏️ <b>담임 수정 모드</b> · ${esc(it.grade)}-${esc(it.cls)} ${esc(it.num)}번 ${esc(it.name)} · ${esc(it.doc)}`;
-    const back=document.createElement('button');back.className='tbtn';back.type='button';back.textContent='← 검토 화면으로';back.onclick=()=>{if(INLINE)parent.postMessage({jwInline:'close'},location.origin);else location.href='teacher.html'};$('#who').append(back);
+    const back=document.createElement('button');back.className='tbtn';back.type='button';back.textContent='← 검토 화면으로';back.onclick=()=>location.href='teacher.html';$('#who').append(back);
     document.body.classList.add('tedit');
     $('#mainApp').hidden=false;$('#tabs').hidden=true;$('#rev').hidden=false;$('#bReq').hidden=false;$('#bDone').hidden=true;
     $('#bReq').textContent='✔ 저장 및 검토완료';$('#bReq').onclick=()=>run('req',()=>doTEdit(true));
@@ -1141,7 +1140,6 @@ async function doTEdit(approve){
     }
     try{sessionStorage.setItem('jw-tmsg',msg+sy+(changes.length?'\n'+changes.map(x=>'· '+x).join('\n'):''))}catch(e){}
     if(AUTO){parent.postMessage({jwAuto:TEDIT.id,ok:true},'*');return}
-    if(INLINE){parent.postMessage({jwInline:'saved',id:TEDIT.id,approve:!!approve,msg:msg+sy+(changes.length?'\n'+changes.map(x=>'· '+x).join('\n'):'')},location.origin);return}
     location.href='teacher.html'+(approve?'':'?open='+encodeURIComponent(TEDIT.id));
   }catch(e){if(AUTO){parent.postMessage({jwAuto:TEDIT.id,ok:false,msg:e.message},'*');return}modal(`<h3>${approve?'저장·검토완료하지':'저장하지'} 못했어요</h3><p>${esc(e.message)}</p>`,[{label:'확인',p:true}])}
 }
