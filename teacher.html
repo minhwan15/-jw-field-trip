@@ -49,7 +49,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .qrow.qerr{border-color:#e05252}.qbar label{display:flex;gap:5px;align-items:center;white-space:nowrap}.qbar label input{width:16px!important;height:16px!important;min-height:0!important;margin:0}.tbar #bQuick.on{background:#2f7d55!important;border-color:#2f7d55!important;color:#fff!important}.qrow.done{opacity:.45}.qrow input[type=checkbox]{width:18px;height:18px;margin-top:3px}
 .qh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.qh b{font-size:16px}.qh .m{color:var(--mute);font-size:13px}
 .qi{font-size:13px;margin-top:4px;line-height:1.55}.qi span{margin-right:10px}.qi .k{color:var(--mute)}
-.qp li.qrl{white-space:normal;display:flex;gap:10px;align-items:flex-start;margin:6px 0;overflow:visible}.qrl img{height:92px;width:auto;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;flex:0 0 auto;background:#fff}.qnoph{flex:0 0 70px;height:92px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:6px;font-size:11px;color:var(--mute);text-align:center}.qrl div{line-height:1.55}
+.qp li.qrl{white-space:normal;display:flex;gap:10px;align-items:flex-start;margin:6px 0;overflow:visible}.qrl img{height:92px;width:auto;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;flex:0 0 auto;background:#fff}.qnoph{flex:0 0 70px;height:92px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:6px;font-size:11px;color:var(--mute);text-align:center}.qrl div{line-height:1.55}.qpass{color:#1e8a4c;font-size:12px;margin-right:4px}.qshort{color:#e05252;font-size:12px;margin-right:4px}
 .qp{margin:4px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.5}.qp li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qp i{font-style:normal;color:var(--mute);display:inline-block;min-width:74px}
 .qa{display:flex;flex-direction:column;gap:6px}.qa .btn{padding:6px 8px!important;font-size:13px!important}
 .qc{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.qc span{font-size:12px;border-radius:6px;padding:1px 7px}.qc .e{background:#fde2e2;color:#a61b1b}.qc .w{background:#fff1d6;color:#8a5a00}.qc .o{background:#dff3e6;color:#1e6b3a}
@@ -309,7 +309,7 @@ function qRow(x){const q=QD[x.id];
     d._sig&&!sigOk?`<span class="e">서명 없음</span>`:'',!app&&d._ph&&nph<Math.min(5,A.rows.length)?`<span class="e">사진 ${nph}/${Math.min(5,A.rows.length)}</span>`:'',
     A.R.some(r=>r.lv==='i')?`<span class="w">오타 의심 ${A.R.filter(r=>r.lv==='i').length}건</span>`:''].filter(Boolean);
   const th=q.th||[],days=A.rows.slice(0,5).map((t,i)=>app?`<li><i>${i+1}일차 ${md(t)}</i>${esc(String((d.plans||[])[i]||'').trim()||'(빈칸)')}</li>`
-    :`<li class="qrl">${th[i]?`<img src="${th[i]}" data-qz alt="${i+1}일차 사진" title="눌러서 크게 보기">`:`<span class="qnoph">${(d._ph||[])[i]?'사진 불러오는 중':'사진 없음'}</span>`}<div><i>${i+1}일차 ${md(t)}</i> ${esc(String((d.reps||[])[i]||'').trim()||'(빈칸)')}</div></li>`).join('');
+    :`<li class="qrl">${th[i]?`<img src="${th[i]}" data-qz alt="${i+1}일차 사진" title="눌러서 크게 보기">`:`<span class="qnoph">${(d._ph||[])[i]?'사진 불러오는 중':'사진 없음'}</span>`}<div><i>${i+1}일차 ${md(t)}</i> ${(()=>{const v=String((d.reps||[])[i]||'').trim(),pc=repPctT(v);return v?(pc>=90?'<b class="qpass">분량 통과</b> ':`<b class="qshort">분량 부족 ${pc}%</b> `):''})()}${esc(String((d.reps||[])[i]||'').trim()||'(빈칸)')}</div></li>`).join('');
   return `<div class="qrow${ne?' qerr':''}" data-q="${esc(x.id)}" data-ne="${ne}"><input type="checkbox" class="qck" value="${esc(x.id)}">
   <div><div class="qh"><b>${esc(x.num)}번 ${esc(x.name)}</b><span class="m">${app?'📝 신청서':'📘 결과보고서'} · ${esc(spd(x.period))} · ${A.rows.length}일 · ${esc(SL(x.status))}${x.count>1?` (${esc(x.count)}번째)`:''}</span>${NEIS?neisBadge(x):''}</div>
    <div class="qi"><span><i class="k">형태</i> ${esc(d.form||'(빈칸)')}</span><span><i class="k">목적지</i> ${esc(d.dest||'(빈칸)')}</span>${app?`<span><i class="k">숙박</i> ${esc(d.lodge||'없음')}</span><span><i class="k">보호자</i> ${esc(d.gName||'')}(${esc(d.gRel||'')})</span><span><i class="k">인솔자</i> ${esc(d.lName||'')}(${esc(d.lRel||'')})</span>`:`<span><i class="k">제목</i> ${esc(d.title||d.purpose||'')}</span><span><i class="k">사진</i> ${nph}장</span>`}${qHist(x,d)}</div>
@@ -327,6 +327,12 @@ async function qThumbs(b64,d){ // 결과보고서 PDF 2쪽(활동사진)에서 �
       t.width=Math.round((x1-x0)*k);t.height=Math.round((y1-y0)*k);t.getContext('2d').drawImage(c,x0*k,y0*k,t.width,t.height,0,0,t.width,t.height);out.push(t.toDataURL('image/jpeg',.8))}
     doc.destroy&&doc.destroy();return out}catch(e){return null}}
 function qZoom(src){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;cursor:zoom-out';o.innerHTML=`<img src="${src}" style="max-width:92vw;max-height:92vh;border-radius:8px;background:#fff">`;o.onclick=()=>o.remove();document.body.append(o)}
+function repPctT(v){ // 학생 화면과 같은 기준(서식 4줄 칸을 몇 % 채웠는지)
+  v=String(v||'').trim();if(!v)return 0;const c=repPctT.c||(repPctT.c=document.createElement('canvas').getContext('2d'));
+  c.font="10pt 'Malgun Gothic','맑은 고딕','Noto Sans KR',sans-serif";const W=(533.95-148.08-1.5)*96/72,out=[];
+  for(const para of v.split('\n')){let line='';for(const ch of para){if(c.measureText(line+ch).width>W&&line){const sp=line.lastIndexOf(' ');
+    if(sp>0&&ch!==' '){out.push(line.slice(0,sp));line=line.slice(sp+1)+ch}else{out.push(line);line=ch===' '?'':ch}}else line+=ch}out.push(line)}
+  return Math.round((out.length>4?out.length:(out.length-1)+Math.min(1,c.measureText(out[out.length-1]).width/W))/4*100)}
 function drawQuick(){
   const L=items.filter(docOk).filter(x=>/대기/.test(x.status)).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
   if(!L.length){$('#list').innerHTML=`<div class="qbar"><b>⚡ 빠른 검토</b><span class="sp"></span><button class="btn" id="qClose">자세히 보기로</button></div><p class="empty">검토 대기 서류가 없어요.</p>`;$('#qClose').onclick=()=>setQuick(false);return}
