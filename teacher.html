@@ -35,8 +35,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .check input{width:20px;height:20px;min-height:0;margin:0}
 #app{display:grid;grid-template-columns:minmax(380px,1fr) var(--dw,minmax(0,1.6fr));gap:20px}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tbar{align-items:center;gap:5px}.tbar button,.tbar a{padding:5px 9px!important;font-size:13px!important;min-height:32px!important}.tbar #filters{display:contents}.tbar #bCC{margin-left:auto}
-.tbar #bNeis{background:#c9861a!important;border-color:#c9861a!important;color:#fff!important;font-weight:800}.tbar #bNeis:hover{filter:brightness(1.08)}
+.tbar{align-items:center;gap:5px}.tbar button,.tbar a{padding:5px 9px!important;font-size:13px!important;min-height:32px!important}.tbar #filters{display:contents}
+#bNeis{background:#c9861a!important;border-color:#c9861a!important;color:#fff!important;font-weight:800;padding:5px 10px!important;font-size:13px!important;min-height:32px!important;white-space:nowrap;border-radius:999px}#bNeis:hover{filter:brightness(1.08)}
+.nbox{display:flex;gap:10px;align-items:center;border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin:6px 0 8px;font-size:12px;color:var(--mute);line-height:1.5}.nbox b{color:var(--ink)}
 .tbar #bMail.on{border-color:#2f7d55!important;color:#6ee7a8!important}
 .tools a{display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--gt);background:var(--card);color:var(--gt);font-weight:700;border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px;box-sizing:border-box}
 .tools button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer;min-height:36px}
@@ -150,7 +151,7 @@ button.rbc{cursor:pointer}.rbc.ok{border-color:#2f7d55;color:#6ee7a8}.rbc.mid{bo
   <section id="app" hidden>
     <div>
       <div class="tools seg" id="docSeg"></div>
-      <div class="tools tbar"><button id="bQuick" title="검토 대기 서류를 학생별 개요로 한 화면에 보고 바로 검토완료·보완 요청">⚡ 빠른 검토</button><span id="filters" class="tools" style="margin:0"></span><button id="bRefresh">새로고침</button><button id="bLogout">로그아웃</button><button id="bMail" title="검토 요청이 오면 이메일(폰 Gmail 앱)·브라우저 알림">🔔 알림</button><button id="bNeis" title="나이스에서 내려받은 교외체험학습현황 목록 엑셀을 올리면 나이스 처리 상태(완결·상신중·미상신)를 함께 보여 줘요">📥 나이스(교외체험학습현황 목록) 엑셀 업로드</button><input type="file" id="fNeis" accept=".xlsx,.xls" hidden><a id="bCC" href="https://class-calendar-beryl.vercel.app" target="_blank" rel="noopener">📅 쉬운출결 열기</a></div><div style="width:100%;font-size:12px;color:var(--mute);margin:6px 0 8px">나이스에서 내려받은 ‘교외체험학습현황 목록’ 엑셀을 업로드해 실제 나이스 제출 현황을 확인합니다.<br>나이스에서 조회·저장할 때는 기간을 3월부터 다음 해 1월까지 전체로 설정하는 것을 권장합니다.</div>
+      <div class="tools tbar"><button id="bQuick" title="검토 대기 서류를 학생별 개요로 한 화면에 보고 바로 검토완료·보완 요청">⚡ 빠른 검토</button><span id="filters" class="tools" style="margin:0"></span><button id="bRefresh">새로고침</button><span style="flex:1"></span><button id="bMail" title="검토 요청이 오면 이메일(폰 Gmail 앱)·브라우저 알림">🔔 알림</button><a id="bCC" href="https://class-calendar-beryl.vercel.app" target="_blank" rel="noopener">📅 쉬운출결 열기</a><button id="bLogout">로그아웃</button></div><div class="nbox"><button id="bNeis" class="btn" title="나이스에서 내려받은 교외체험학습현황 목록 엑셀을 올리면 나이스 처리 상태(완결·상신중·미상신)를 함께 보여 줘요">📥 나이스 엑셀 업로드</button><input type="file" id="fNeis" accept=".xlsx,.xls" hidden><span>나이스에서 내려받은 <b>‘교외체험학습현황 목록’</b> 엑셀을 올리면 실제 나이스 제출 현황(완결·상신중·미상신)이 함께 표시돼요.<br>나이스에서 조회·저장할 때는 기간을 <b>3월부터 다음 해 1월까지</b> 전체로 설정하세요.</span></div>
       <div id="msg"></div>
       <div id="list"></div>
     </div>
