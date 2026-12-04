@@ -888,8 +888,11 @@ async function pdfToLongJpg(doc){ // 모든 쪽을 위아래로 이어 붙인 �
       const d=ctx.getImageData(x,y,w,h).data;let n=0;for(let i=0;i<d.length;i+=64)if(d[i]<200||d[i+1]<200||d[i+2]<200)n++;return n>30};
     if(has('ph4'))return c.height-1;if(has('ph2')||has('ph3'))return Math.round(560*k);return Math.round(306*k)};
   const parts=cs.map((c,i)=>{const t=Math.max(0,bx[i].t-P),b=Math.min(c.height-1,bx[i].b+P,i>0&&i===cs.length-1?phCut(c):1e9);return {c,t,h:b-t+1}});
-  const gap=parts.length>1?6:0,H=parts.reduce((a,p)=>a+p.h,0)+gap*(parts.length-1),o=document.createElement('canvas');o.width=W;o.height=H;
-  const g=o.getContext('2d');g.fillStyle='#bbb';g.fillRect(0,0,W,H);let y=0;parts.forEach(p=>{g.fillStyle='#fff';g.fillRect(0,y,W,p.h);g.drawImage(p.c,L,p.t,W,p.h,0,y,W,p.h);y+=p.h+gap});return o;
+  if(parts.length>1){ // 여러 쪽은 좌우로 나란히(나이스 미리보기 창을 넓히면 한 쪽이 신청서 한 장만큼 크게 보임) — 양옆 여백도 잘라 냄
+    const Lx=Math.max(0,Math.min(...bx.map(q=>q.l))-2),Rx=Math.min(W-1,Math.max(...bx.map(q=>q.r))+2),w=Rx-Lx+1,gap=4,H=Math.max(...parts.map(p=>p.h));
+    const o=document.createElement('canvas');o.width=w*parts.length+gap*(parts.length-1);o.height=H;const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,H);
+    g.fillStyle='#bbb';parts.forEach((p,i)=>{const x=i*(w+gap);if(i)g.fillRect(x-gap,0,gap,H);g.drawImage(p.c,Lx,p.t,w,p.h,x,0,w,p.h)});return o}
+  const o=document.createElement('canvas');o.width=W;o.height=parts[0].h;const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,o.height);g.drawImage(parts[0].c,L,parts[0].t,W,parts[0].h,0,0,W,parts[0].h);return o;
 }
 async function saveApproved(id,btn){
   const imgs=[];const old=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';
