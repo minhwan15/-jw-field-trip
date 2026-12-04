@@ -474,7 +474,8 @@ async function whiteoutPdf_(bytes, doc, ks) {
   });
   return Array.from(await pdf.save());
 }
-async function cleanLeftoverDays() {
+function cleanLeftoverDays() { cleanLeftoverDays_(); } // 편집기·메뉴에서 고를 수 있게(비동기 함수는 목록에 안 보임)
+async function cleanLeftoverDays_() {
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   let ok = 0; const fail = [];
   try {
