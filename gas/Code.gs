@@ -499,3 +499,36 @@ async function cleanLeftoverDays_() {
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
   return msg;
 }
+
+/* ── 실수로 삭제한 서류 되살리기: 시트 이전 버전에서 그 행을 찾아 다시 넣고, 휴지통의 PDF·자료 파일도 복원 ── */
+function restoreDeleted() { return restoreDeleted_('박채이', '결과보고서'); }
+function restoreDeleted_(name, doc) {
+  const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(SHEET), tok = ScriptApp.getOAuthToken(), H = { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true };
+  const cur = new Set(sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues().map(r => String(r[0])));
+  const rv = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + ss.getId() + '/revisions?fields=revisions(id,modifiedTime,exportLinks)&pageSize=200', H).getContentText());
+  if (!rv.revisions) throw new Error('버전 목록을 못 읽었어요: ' + JSON.stringify(rv).slice(0, 300));
+  const revs = rv.revisions.slice().reverse(); // 최신부터
+  for (const r of revs.slice(0, 15)) {
+    const x = (r.exportLinks || {})['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']; if (!x) continue;
+    const blob = UrlFetchApp.fetch(x, H).getBlob();
+    const meta = { name: 'tmp_restore_' + r.id, mimeType: 'application/vnd.google-apps.spreadsheet' }, bd = 'xx' + Utilities.getUuid();
+    const body = Utilities.newBlob('--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + bd + '\r\nContent-Type: ' + blob.getContentType() + '\r\n\r\n').getBytes()
+      .concat(blob.getBytes()).concat(Utilities.newBlob('\r\n--' + bd + '--').getBytes());
+    const up = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'post', contentType: 'multipart/related; boundary=' + bd, payload: body, headers: H.headers, muteHttpExceptions: true }).getContentText());
+    if (!up.id) throw new Error('이전 버전을 열지 못했어요: ' + JSON.stringify(up).slice(0, 300));
+    let found = [];
+    try {
+      const t = SpreadsheetApp.openById(up.id).getSheetByName(SHEET), v = t.getDataRange().getValues();
+      found = v.slice(1).filter(row => String(row[C['이름']]) === name && String(row[C['구분']]) === doc && row[C['ID']] && !cur.has(String(row[C['ID']])));
+    } finally { DriveApp.getFileById(up.id).setTrashed(true); }
+    if (!found.length) continue;
+    found.forEach(row => {
+      const out = row.map(c => (typeof c === 'string' && /^[0-9+\-=]/.test(c)) ? "'" + c : c);
+      sh.appendRow(out);
+      [C['PDF파일ID'], C['자산ID']].forEach(c => { const id = String(row[c] || '').replace(/^'/, ''); if (id) { try { DriveApp.getFileById(id).setTrashed(false); } catch (e) { } } });
+    });
+    const msg = '복원 완료: ' + found.map(row => row[C['학년']] + '-' + row[C['반']] + ' ' + row[C['번호']] + '번 ' + row[C['이름']] + ' ' + row[C['구분']] + ' (' + row[C['상태']] + ', 버전 ' + r.modifiedTime + ')').join(', ');
+    Logger.log(msg); return msg;
+  }
+  const m = '최근 버전들에서 지워진 ' + name + ' ' + doc + '를 찾지 못했어요.'; Logger.log(m); return m;
+}
