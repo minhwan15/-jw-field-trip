@@ -217,6 +217,7 @@ function teacher_(b) {
     const g = String(v[i][0]).trim(), c = String(v[i][1]).trim(), p = String(v[i][2]).trim();
     if (!p || p !== pw) continue;
     if (g === grade && c === cls) return { grade: g, cls: c, label: g + '-' + c + ' 담임' };
+    if (g === '관리' && /^\d{1,2}$/.test(grade) && /^\d{1,2}$/.test(cls)) return { grade: grade, cls: cls, label: grade + '-' + cls + ' (관리자)' }; // 설정 탭 학년칸 '관리' 행의 비밀번호: 모든 반 열람·일괄 정리용
   }
   throw new Error('학년·반 또는 비밀번호가 맞지 않습니다.');
 }
