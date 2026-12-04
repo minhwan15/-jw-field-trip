@@ -311,7 +311,7 @@ function tedit_(b) { // 담임이 학생 서류 내용을 직접 고쳐 저장(�
 /* ── 담임 기록함(class-calendar) 연동: 승인 시 해당 반 기록함에 체험학습 기록 등록 ── */
 const HOLIDAYS = ['2026-12-25', '2027-01-01'];
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('체험학습').addItem('기록함 연동 설정', 'setupClassCalendar').addItem('기록함 연동 끄기', 'disableClassCalendar').addSeparator().addItem('쉬운출결 전송 실패분 다시 보내기', 'resendFailedSync').addToUi();
+  SpreadsheetApp.getUi().createMenu('체험학습').addItem('기록함 연동 설정', 'setupClassCalendar').addItem('기록함 연동 끄기', 'disableClassCalendar').addSeparator().addItem('쉬운출결 전송 실패분 다시 보내기', 'resendFailedSync').addSeparator().addItem('3텀 남은 5일차 확인', 'previewLeftoverDays').addItem('3텀 남은 5일차 정리', 'cleanLeftoverDays').addToUi();
 }
 function setupClassCalendar() {
   const ui = SpreadsheetApp.getUi(), p = PropertiesService.getScriptProperties();
@@ -424,6 +424,77 @@ function resendFailedSync() {
     }
   } finally { lock.releaseLock(); }
   const msg = '다시 보냄: 성공 ' + ok + '건, 실패 ' + fail + '건' + (left ? ', 시간 초과로 남은 ' + left + '건(한 번 더 실행하세요)' : '') + (failed.length ? '\n\n' + failed.slice(0, 20).join('\n') : '');
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+  return msg;
+}
+
+/* ── 3텀(12/14~12/17)으로 기간을 줄인 뒤 남은 '날짜 없는 일차'(보통 5일차)의 계획·결과·사진 정리 ──
+   앱을 열지 않고 서버에서 처리: 저장된 PDF의 그 칸을 흰색으로 덮고, 입력 데이터에서도 지움(검토 상태는 그대로).
+   편집기에서 previewLeftoverDays 실행 → 대상 확인, cleanLeftoverDays 실행 → 정리. 메뉴 [체험학습]에도 있음. */
+const LEFT_FROM = '2026-12-14', LEFT_TO = '2026-12-17';
+const JW_BOX = { pl: [350.71, 384.79, 418.87, 453.07, 487.15],
+  rl: [[314.23, 336.67, 359.23, 381.67], [404.23, 426.67, 449.11, 471.67], [493.39, 514.51, 535.63, 556.63], [577.03, 598.15, 620.59, 643.15], [665.59, 688.03, 709.15, 730.27]],
+  ph: [[99.35, 86.17, 263.35, 298.1], [334.45, 81.73, 498.45, 298.1], [99.35, 323.65, 263.35, 543.65], [334.45, 322.93, 498.45, 542.93], [216.9, 585.25, 380.9, 805.25]] };
+function leftoverRows_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET), v = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i]; if (!r[C['ID']] || r[C['상태']] === DRAFT || !r[C['PDF파일ID']]) continue;
+    let d = {}; try { d = JSON.parse(r[C['데이터']] || '{}'); } catch (e) { continue; }
+    if (d.type === 'half' || !d.start || d.start < LEFT_FROM || d.start > LEFT_TO) continue;
+    const n = schoolDays_(d.start, d.end || d.start).length, doc = r[C['구분']] === '결과보고서' ? 'rep' : 'app', ks = [];
+    for (let k = n; k < 5; k++) {
+      const has = doc === 'app' ? String((d.plans || [])[k] || '').trim() : (String((d.reps || [])[k] || '').trim() || (d._ph || [])[k]);
+      if (has) ks.push(k);
+    }
+    if (ks.length) out.push({ sh: sh, i: i, r: r, d: d, doc: doc, ks: ks });
+  }
+  return out;
+}
+function previewLeftoverDays() {
+  const L = leftoverRows_();
+  const msg = L.length ? '정리 대상 ' + L.length + '건 (날짜 없는 일차에 내용이 남음)\n\n' + L.map(x => x.r[C['학년']] + '-' + x.r[C['반']] + ' ' + x.r[C['번호']] + '번 ' + x.r[C['이름']] + ' ' + x.r[C['구분']] + ' (' + x.ks.map(k => k + 1).join('·') + '일차) · ' + x.r[C['상태']]).join('\n') : '정리할 서류가 없어요.';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+  return msg;
+}
+function pdfLib_() {
+  if (typeof PDFLib !== 'undefined') return PDFLib;
+  globalThis.setTimeout = globalThis.setTimeout || function (f) { return f(); };
+  eval(UrlFetchApp.fetch('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js').getContentText());
+  return globalThis.PDFLib;
+}
+async function whiteoutPdf_(bytes, doc, ks) {
+  const L = pdfLib_(), pdf = await L.PDFDocument.load(Uint8Array.from(bytes)), pages = pdf.getPages(), W = L.rgb(1, 1, 1);
+  const rect = (pg, x0, top, x1, bot) => { const H = pg.getHeight(), sx = pg.getWidth() / 595.28, sy = H / 841.89; pg.drawRectangle({ x: x0 * sx, y: H - bot * sy, width: (x1 - x0) * sx, height: (bot - top) * sy, color: W, borderWidth: 0 }); };
+  ks.forEach(k => {
+    if (doc === 'app') { const t = JW_BOX.pl[k]; rect(pages[0], 232, t - 5, 534.5, t + 14.96); }
+    else {
+      JW_BOX.rl[k].forEach(t => rect(pages[0], 147.6, t - 2, 533.3, t + 12.96));
+      if (pages[1]) { const b = JW_BOX.ph[k]; rect(pages[1], b[0] + 1.5, b[1] + 1.5, b[2] - 1.5, b[3] - 1.5); }
+    }
+  });
+  return Array.from(await pdf.save());
+}
+async function cleanLeftoverDays() {
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let ok = 0; const fail = [];
+  try {
+    for (const x of leftoverRows_()) {
+      const who = x.r[C['학년']] + '-' + x.r[C['반']] + ' ' + x.r[C['번호']] + '번 ' + x.r[C['이름']] + ' ' + x.r[C['구분']];
+      try {
+        const old = DriveApp.getFileById(String(x.r[C['PDF파일ID']]).replace(/^'/, ''));
+        const out = await whiteoutPdf_(old.getBlob().getBytes(), x.doc, x.ks);
+        const file = folder_().createFile(Utilities.newBlob(out.map(b => b > 127 ? b - 256 : b), 'application/pdf', old.getName()));
+        x.ks.forEach(k => { if (x.d.plans) x.d.plans[k] = ''; if (x.d.reps) x.d.reps[k] = ''; if (x.d._ph) x.d._ph[k] = false; });
+        const ch = x.ks.map(k => (k + 1) + '일차 ' + (x.doc === 'app' ? '학습계획' : '결과 내용·사진') + ': 지움(날짜 없는 일차)').join('\n');
+        const prev = String(x.r[C['수정내역']] || '');
+        x.sh.getRange(x.i + 1, C['PDF파일ID'] + 1, 1, 2).setValues([["'" + file.getId(), "'" + str_(JSON.stringify(x.d), 40000)]]);
+        x.sh.getRange(x.i + 1, C['수정내역'] + 1).setValue("'" + ('[' + String(now_()).replace(/^'/, '') + ' 담임 수정]\n' + ch + (prev ? '\n\n' + prev : '')).slice(0, 4000));
+        try { old.setTrashed(true); } catch (e) { }
+        ok++;
+      } catch (e) { fail.push(who + ': ' + (e && e.message || e)); }
+    }
+  } finally { lock.releaseLock(); }
+  const msg = '정리 완료 ' + ok + '건' + (fail.length ? ', 실패 ' + fail.length + '건\n' + fail.join('\n') : '');
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
   return msg;
 }
