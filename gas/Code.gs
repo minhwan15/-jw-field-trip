@@ -535,3 +535,26 @@ function restoreDeleted_(name, doc) {
   }
   const m = '최근 버전들에서 지워진 ' + name + ' ' + doc + '를 찾지 못했어요.\n' + log.join('\n'); Logger.log(m); return m;
 }
+
+/* 시트 버전으로 못 찾을 때: 휴지통의 PDF·서명 파일을 꺼내고 기본 정보로 행을 다시 만듦(입력 내용 데이터는 비어 있음) */
+function restoreFromTrash() {
+  const S = { grade: '3', cls: '8', num: '11', name: '박채이', doc: '결과보고서', start: '2026-11-30', end: '2026-12-02', dest: '경기도 시흥시 일대', form: '체험활동', title: '수능 후 첫 체험학습', comp: '김미은' };
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET), v = sh.getDataRange().getValues(), fd = folder_(), files = [];
+  const it = fd.getFiles(); while (it.hasNext()) { const f = it.next(); if (f.isTrashed() && f.getName().indexOf(S.name) >= 0 && f.getName().indexOf(S.doc) >= 0) files.push(f); }
+  const tr = DriveApp.searchFiles("trashed = true and title contains '" + S.name + "'"); while (tr.hasNext()) { const f = tr.next(); if (files.every(g => g.getId() !== f.getId()) && f.getName().indexOf(S.doc) >= 0) files.push(f); }
+  if (!files.length) { const m = '휴지통에서 ' + S.name + ' ' + S.doc + ' 파일을 찾지 못했어요.'; Logger.log(m); return m; }
+  files.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
+  const pdf = files.find(f => f.getMimeType() === 'application/pdf'), asset = files.find(f => f.getMimeType() !== 'application/pdf');
+  const id = 'rep-' + S.grade + '-' + S.cls + '-' + S.num + '-' + S.start;
+  if (v.some(r => String(r[C['ID']]) === id)) { const m = '이미 시트에 ' + id + ' 행이 있어요.'; Logger.log(m); return m; }
+  const pinRow = v.find(r => String(r[C['반']]) === S.cls && String(r[C['번호']]) === S.num && String(r[C['이름']]) === S.name && r[C['PIN']]);
+  if (pdf) pdf.setTrashed(false); if (asset) asset.setTrashed(false);
+  const data = { type: 'day', grade: S.grade, cls: S.cls, num: S.num, name: S.name, start: S.start, end: S.end, dest: S.dest, form: S.form, title: S.title, comp: S.comp, gName: S.comp, plans: [], reps: [] };
+  const row = HEAD.map(() => '');
+  Object.assign(row, { [C['ID']]: id, [C['구분']]: S.doc, [C['학년']]: S.grade, [C['반']]: S.cls, [C['번호']]: S.num, [C['이름']]: S.name, [C['기간']]: "'" + S.start + ' ~ ' + S.end, [C['목적지']]: S.dest,
+    [C['상태']]: '검토 대기', [C['요청시각']]: now_(), [C['요청횟수']]: 1, [C['PIN']]: pinRow ? "'" + pinRow[C['PIN']] : '', [C['PDF파일ID']]: pdf ? "'" + pdf.getId() : '', [C['데이터']]: "'" + JSON.stringify(data), [C['자산ID']]: asset ? "'" + asset.getId() : '',
+    [C['수정내역']]: "'[" + String(now_()).replace(/^'/, '') + " 담임 복원] 실수로 삭제된 서류를 휴지통에서 되살림(입력 내용은 서류 PDF에만 남아 있음)" });
+  sh.appendRow(row);
+  const m = '복원 완료: ' + S.cls + '반 ' + S.num + '번 ' + S.name + ' ' + S.doc + ' · PDF ' + (pdf ? pdf.getName() : '없음') + ' · 서명파일 ' + (asset ? '있음' : '없음') + ' · PIN ' + (pinRow ? '연결' : '없음');
+  Logger.log(m); return m;
+}
