@@ -36,8 +36,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 #app{display:grid;grid-template-columns:minmax(380px,1fr) var(--dw,minmax(0,1.6fr));gap:20px}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .tbar{align-items:center;gap:5px}.tbar button,.tbar a{padding:5px 9px!important;font-size:13px!important;min-height:32px!important}.tbar #filters{display:contents}
-#bNeis{background:#c9861a!important;border-color:#c9861a!important;color:#fff!important;font-weight:800;padding:5px 10px!important;font-size:13px!important;min-height:32px!important;white-space:nowrap;border-radius:999px}#bNeis:hover{filter:brightness(1.08)}
-.nbox{display:flex;gap:10px;align-items:center;border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin:6px 0 8px;font-size:12px;color:var(--mute);line-height:1.5}.nbox b{color:var(--ink)}
+#bNeis{background:#c9861a!important;border-color:#c9861a!important;color:#fff!important;font-weight:800;padding:5px 10px!important;font-size:13px!important;min-height:32px!important;white-space:nowrap;flex:0 0 auto;border-radius:999px}#bNeis:hover{filter:brightness(1.08)}
+@media(max-width:700px){.nbox{flex-direction:column;align-items:flex-start!important;gap:6px!important}.nbox>span{display:block}#bNeis{flex:0 0 auto}.tbar>span[style*="flex:1"]{display:none}.tbar{gap:6px!important}.tbar>button,.tbar>a,#filters>button{padding:5px 10px!important;font-size:13px!important;min-height:32px!important}.qbar{flex-wrap:wrap;gap:6px!important}.qbar .btn{padding:5px 10px!important;font-size:13px!important;min-height:32px!important}.qbar .sp{display:none}}
+.nbox{display:flex;gap:10px;align-items:center;min-width:0;border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin:6px 0 8px;font-size:12px;color:var(--mute);line-height:1.5}.nbox b{color:var(--ink)}
 .tbar #bMail.on{border-color:#2f7d55!important;color:#6ee7a8!important}
 .tools a{display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--gt);background:var(--card);color:var(--gt);font-weight:700;border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px;box-sizing:border-box}
 .tools button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer;min-height:36px}
