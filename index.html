@@ -992,7 +992,7 @@ const doReq=async()=>{
     step('1/2 서류를 만드는 중…');
     const pdf=await blob64(await makePdf());
     step('2/2 담임 선생님께 보내는 중…');
-    const j=await api({action:'submit',origin:location.origin,doc:tab,...who(),start:key(s),period:periodLabel(),dest:d.dest,prevId:prevFor(),data:{...d,_sig:{appP:!!sig.appP,appS:!!sig.appS,repP:!!sig.repP,repS:!!sig.repS},_ph:[0,1,2,3,4].map(i=>!!photos[i])},pdf,assets:curAssets()});
+    const j=await api({action:'submit',origin:location.origin,doc:tab,...who(),start:key(s),period:periodLabel(),dest:d.dest,prevId:prevFor(),data:{...d,_sig:{appP:!!sig.appP,appS:!!sig.appS,repP:!!sig.repP,repS:!!sig.repS},_ph:[0,1,2,3,4].map(i=>!!photos[i]),...(tab==='rep'?{_pct:rows().slice(0,nRows()).map((x,i)=>repLines[i]>4?100:repPct(i))}:{})},pdf,assets:curAssets()});
     const nm=tab==='app'?'신청서':'결과보고서';curId=j.id;dirty=false;curInfo();
     $('#revMsg').textContent=`✅ ${nm} 검토 요청 완료 (${j.status})`;$('#revMsg').style.color='#2e8b57';
     await showLocker();

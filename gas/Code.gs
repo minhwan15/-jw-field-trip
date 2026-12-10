@@ -118,6 +118,12 @@ function dropDraft_(sh, s, prevId, keepId) { // 기간을 바꿔 저장하면 �
 function draft_(b) {
   const s = student_(b);
   const doc = b.doc === 'rep' ? 'rep' : 'app';
+  if (doc === 'rep') { // 결과보고서 분량: 일차마다 서식 4줄 칸 90% 이상이어야 검토 요청 가능(옛 화면에서 보내는 것도 막음)
+    const pc = (b.data || {})._pct;
+    if (!Array.isArray(pc) || !pc.length) throw new Error('앱이 예전 화면이에요. 새로고침한 뒤 다시 검토 요청하세요.');
+    const bad = pc.map((v, i) => [i + 1, Number(v) || 0]).filter(x => x[1] < 90);
+    if (bad.length) throw new Error('분량이 부족한 일차가 있어요: ' + bad.map(x => x[0] + '일차 ' + x[1] + '%').join(', ') + '. 일차마다 서식 4줄 칸을 90% 이상 채워야 검토 요청할 수 있어요.');
+  }
   const start = str_(b.start, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('체험학습 날짜를 먼저 정하세요.');
   const id = [doc, s.grade, s.cls, s.num, start].join('-');
@@ -135,6 +141,12 @@ function draft_(b) {
 function submit_(b) {
   const s = student_(b);
   const doc = b.doc === 'rep' ? 'rep' : 'app';
+  if (doc === 'rep') { // 결과보고서 분량: 일차마다 서식 4줄 칸 90% 이상이어야 검토 요청 가능(옛 화면에서 보내는 것도 막음)
+    const pc = (b.data || {})._pct;
+    if (!Array.isArray(pc) || !pc.length) throw new Error('앱이 예전 화면이에요. 새로고침한 뒤 다시 검토 요청하세요.');
+    const bad = pc.map((v, i) => [i + 1, Number(v) || 0]).filter(x => x[1] < 90);
+    if (bad.length) throw new Error('분량이 부족한 일차가 있어요: ' + bad.map(x => x[0] + '일차 ' + x[1] + '%').join(', ') + '. 일차마다 서식 4줄 칸을 90% 이상 채워야 검토 요청할 수 있어요.');
+  }
   const start = str_(b.start, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('체험학습 날짜를 확인하세요.');
   if (!b.pdf || String(b.pdf).length > 30e6) throw new Error('PDF가 없거나 너무 큽니다.');
